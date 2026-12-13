@@ -121,8 +121,6 @@ class RiderPanel extends StatefulWidget {
 
 class _RiderPanelState extends State<RiderPanel> {
   final rideId = TextEditingController();
-  final amount = TextEditingController();
-  final reference = TextEditingController();
   final commissionAmount = TextEditingController();
   final commissionReference = TextEditingController();
   String commissionMethod = 'cash';
@@ -132,7 +130,7 @@ class _RiderPanelState extends State<RiderPanel> {
   dynamic summary;
 
   @override
-  void dispose() { rideId.dispose(); amount.dispose(); reference.dispose(); commissionAmount.dispose(); commissionReference.dispose(); super.dispose(); }
+  void dispose() { rideId.dispose(); commissionAmount.dispose(); commissionReference.dispose(); super.dispose(); }
 
   Future<void> runAction(Future<void> Function() action, String success) async {
     setState(() { loading = true; message = ''; });
@@ -199,7 +197,7 @@ class _RiderPanelState extends State<RiderPanel> {
       finally { if (mounted) setState(() => loading = false); }
     }, child: const Text('কমিশন জমার অনুরোধ পাঠান')),
     if (message.isNotEmpty) SelectableText(message),
-    const Text('নোট: Commission জমা দেওয়ার UI, GPS/background location ও ride request auto-list এখনো যুক্ত হয়নি।'),
+    const Text('নোট: কমিশন জমার অনুরোধ যুক্ত হয়েছে। GPS/background location ও ride request auto-list এখনো যুক্ত হয়নি।'),
   ]);
 }
 
