@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'ride_api.dart';
 
 class RideHomeScreen extends StatefulWidget {
@@ -44,86 +46,98 @@ class CustomerBookingPanel extends StatefulWidget {
 }
 
 class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
+  static const LatLng _dhaka = LatLng(23.8103, 90.4125);
   final pickup = TextEditingController();
   final destination = TextEditingController();
-  final pLat = TextEditingController();
-  final pLng = TextEditingController();
-  final dLat = TextEditingController();
-  final dLng = TextEditingController();
+  final mapController = MapController();
+  LatLng? pickupPoint;
+  LatLng? destinationPoint;
   String vehicle = 'bike';
+  bool selectingPickup = true;
   bool loading = false;
-  String result = '';
   bool locating = false;
+  String result = '';
+
+  @override
+  void dispose() {
+    pickup.dispose();
+    destination.dispose();
+    super.dispose();
+  }
+
+  void choosePoint(LatLng point) {
+    setState(() {
+      if (selectingPickup) {
+        pickupPoint = point;
+        if (pickup.text.trim().isEmpty) pickup.text = 'ম্যাপে নির্বাচিত Pickup';
+        result = 'Pickup স্থান নির্বাচন হয়েছে। এখন Destination নির্বাচন করুন।';
+        selectingPickup = false;
+      } else {
+        destinationPoint = point;
+        if (destination.text.trim().isEmpty) destination.text = 'ম্যাপে নির্বাচিত Destination';
+        result = 'Destination নির্বাচন হয়েছে। বুকিংয়ের জন্য প্রস্তুত।';
+      }
+    });
+  }
 
   Future<void> useCurrentLocation() async {
     setState(() { locating = true; result = ''; });
     try {
-      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) throw Exception('ফোনের Location/GPS চালু করুন।');
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        throw Exception('ফোনের Location/GPS চালু করুন।');
+      }
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
       }
-      if (permission == LocationPermission.denied) throw Exception('Location permission দেওয়া হয়নি।');
-      if (permission == LocationPermission.deniedForever) throw Exception('Phone Settings থেকে Ride BD-এর Location permission চালু করুন।');
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        throw Exception('Ride BD-এর Location permission চালু করুন।');
+      }
       final position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
       );
-      if (mounted) {
-        setState(() {
-          pLat.text = position.latitude.toStringAsFixed(7);
-          pLng.text = position.longitude.toStringAsFixed(7);
-          result = 'Pickup GPS নেওয়া হয়েছে। Pickup ঠিকানাটি লিখে দিন।';
-        });
-      }
+      final point = LatLng(position.latitude, position.longitude);
+      if (!mounted) return;
+      setState(() {
+        pickupPoint = point;
+        selectingPickup = false;
+        if (pickup.text.trim().isEmpty) pickup.text = 'আমার বর্তমান অবস্থান';
+        result = 'আপনার বর্তমান Pickup Location নেওয়া হয়েছে। এবার ম্যাপে Destination বাছুন।';
+      });
+      mapController.move(point, 15);
     } catch (e) {
-      if (mounted) setState(() => result = 'GPS পাওয়া যায়নি: $e');
+      if (mounted) setState(() => result = 'Location পাওয়া যায়নি: $e');
     } finally {
       if (mounted) setState(() => locating = false);
     }
   }
 
-  @override
-  void dispose() {
-    pickup.dispose(); destination.dispose(); pLat.dispose(); pLng.dispose(); dLat.dispose(); dLng.dispose();
-    super.dispose();
-  }
-
   Future<void> book() async {
-    if (pickup.text.trim().isEmpty || destination.text.trim().isEmpty) {
-      setState(() => result = 'Pickup এবং Destination ঠিকানা লিখুন।');
+    final p = pickupPoint;
+    final d = destinationPoint;
+    if (p == null || d == null) {
+      setState(() => result = 'ম্যাপে Pickup ও Destination—দুইটি স্থান নির্বাচন করুন।');
       return;
     }
-
-    double? coordinate(TextEditingController controller, String label,
-        double minimum, double maximum) {
-      final value = double.tryParse(controller.text.trim());
-      if (value == null || value < minimum || value > maximum) {
-        setState(() => result = '$label সঠিকভাবে লিখুন।');
-        return null;
-      }
-      return value;
+    if (p == d) {
+      setState(() => result = 'Pickup ও Destination আলাদা জায়গা হতে হবে।');
+      return;
     }
-
-    final pickupLatitude = coordinate(pLat, 'Pickup Latitude', -90, 90);
-    if (pickupLatitude == null) return;
-    final pickupLongitude = coordinate(pLng, 'Pickup Longitude', -180, 180);
-    if (pickupLongitude == null) return;
-    final destinationLatitude = coordinate(dLat, 'Destination Latitude', -90, 90);
-    if (destinationLatitude == null) return;
-    final destinationLongitude = coordinate(dLng, 'Destination Longitude', -180, 180);
-    if (destinationLongitude == null) return;
-
     setState(() { loading = true; result = ''; });
     try {
       final id = await RideApi.createRide(
         vehicleType: vehicle,
-        pickup: pickup.text.trim(),
-        destination: destination.text.trim(),
-        pickupLat: pickupLatitude,
-        pickupLng: pickupLongitude,
-        destinationLat: destinationLatitude,
-        destinationLng: destinationLongitude,
+        pickup: pickup.text.trim().isEmpty
+            ? 'Map location (${p.latitude.toStringAsFixed(5)}, ${p.longitude.toStringAsFixed(5)})'
+            : pickup.text.trim(),
+        destination: destination.text.trim().isEmpty
+            ? 'Map location (${d.latitude.toStringAsFixed(5)}, ${d.longitude.toStringAsFixed(5)})'
+            : destination.text.trim(),
+        pickupLat: p.latitude,
+        pickupLng: p.longitude,
+        destinationLat: d.latitude,
+        destinationLng: d.longitude,
       );
       if (mounted) setState(() => result = 'বুকিং অনুরোধ তৈরি হয়েছে। Ride ID: $id');
     } catch (e) {
@@ -133,43 +147,156 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     }
   }
 
-  Widget field(String label, TextEditingController c, {TextInputType type = TextInputType.text}) =>
-      Padding(padding: const EdgeInsets.only(bottom: 10), child: TextField(
-        controller: c, keyboardType: type,
-        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
-      ));
+  String pointLabel(LatLng? point) => point == null
+      ? 'এখনো নির্বাচন করা হয়নি'
+      : '${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)}';
 
   @override
-  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
-    Text('যাত্রা বুকিং', style: Theme.of(context).textTheme.headlineSmall),
-    const SizedBox(height: 12),
-    SegmentedButton<String>(
-      segments: const [
-        ButtonSegment(value: 'bike', label: Text('Bike'), icon: Icon(Icons.two_wheeler)),
-        ButtonSegment(value: 'car', label: Text('Car'), icon: Icon(Icons.directions_car)),
+  Widget build(BuildContext context) {
+    final markers = <Marker>[
+      if (pickupPoint != null)
+        Marker(
+          point: pickupPoint!,
+          width: 44,
+          height: 48,
+          child: const Icon(Icons.location_pin, color: Colors.green, size: 42),
+        ),
+      if (destinationPoint != null)
+        Marker(
+          point: destinationPoint!,
+          width: 44,
+          height: 48,
+          child: const Icon(Icons.location_pin, color: Colors.red, size: 42),
+        ),
+    ];
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text('আপনার যাত্রা কোথায়?', style: Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height: 6),
+        const Text('Bike বা Car বেছে নিন, তারপর ম্যাপে Pickup ও Destination নির্বাচন করুন।'),
+        const SizedBox(height: 14),
+        SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(value: 'bike', label: Text('Bike'), icon: Icon(Icons.two_wheeler)),
+            ButtonSegment(value: 'car', label: Text('Car'), icon: Icon(Icons.directions_car)),
+          ],
+          selected: {vehicle},
+          onSelectionChanged: (v) => setState(() => vehicle = v.first),
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          controller: pickup,
+          decoration: const InputDecoration(
+            labelText: 'Pickup-এর নাম/ঠিকানা (ঐচ্ছিক)',
+            prefixIcon: Icon(Icons.trip_origin),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: destination,
+          decoration: const InputDecoration(
+            labelText: 'গন্তব্যের নাম/ঠিকানা (ঐচ্ছিক)',
+            prefixIcon: Icon(Icons.place),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: locating ? null : useCurrentLocation,
+          icon: const Icon(Icons.my_location),
+          label: Text(locating ? 'আপনার অবস্থান নেওয়া হচ্ছে...' : 'বর্তমান অবস্থানকে Pickup করুন'),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: ChoiceChip(
+                selected: selectingPickup,
+                avatar: const Icon(Icons.trip_origin, color: Colors.green),
+                label: const Text('Pickup বাছুন'),
+                onSelected: (_) => setState(() => selectingPickup = true),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: ChoiceChip(
+                selected: !selectingPickup,
+                avatar: const Icon(Icons.location_on, color: Colors.red),
+                label: const Text('Destination বাছুন'),
+                onSelected: (_) => setState(() => selectingPickup = false),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: SizedBox(
+            height: 330,
+            child: FlutterMap(
+              mapController: mapController,
+              options: MapOptions(
+                initialCenter: _dhaka,
+                initialZoom: 12,
+                onTap: (tapPosition, point) => choosePoint(point),
+              ),
+              children: [
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'com.ridebd.app',
+                ),
+                MarkerLayer(markers: markers),
+                RichAttributionWidget(
+                  attributions: [TextSourceAttribution('© OpenStreetMap contributors')],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Text('ম্যাপে ট্যাপ করে নির্বাচিত জায়গা বসান। সবুজ পিন = Pickup, লাল পিন = Destination।'),
+        const SizedBox(height: 8),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Pickup: ${pointLabel(pickupPoint)}'),
+                const SizedBox(height: 6),
+                Text('Destination: ${pointLabel(destinationPoint)}'),
+              ],
+            ),
+          ),
+        ),
+        const ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.payments_outlined),
+          title: Text('পেমেন্ট: Cash'),
+          subtitle: Text('ভাড়া সার্ভারের হিসাব অনুযায়ী নিশ্চিত হবে।'),
+        ),
+        FilledButton.icon(
+          onPressed: loading ? null : book,
+          icon: const Icon(Icons.local_taxi),
+          label: Text(loading ? 'বুকিং পাঠানো হচ্ছে...' : 'রাইড বুক করুন'),
+        ),
+        if (result.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: SelectableText(result),
+          ),
+        ],
       ],
-      selected: {vehicle},
-      onSelectionChanged: (v) => setState(() => vehicle = v.first),
-    ),
-    const SizedBox(height: 14),
-    field('Pickup ঠিকানা', pickup),
-    field('Destination ঠিকানা', destination),
-    const Text('Pickup GPS', style: TextStyle(fontWeight: FontWeight.bold)),
-    OutlinedButton.icon(
-      onPressed: locating ? null : useCurrentLocation,
-      icon: const Icon(Icons.my_location),
-      label: Text(locating ? 'GPS নেওয়া হচ্ছে...' : 'আমার বর্তমান Pickup Location নিন'),
-    ),
-    field('Pickup Latitude', pLat, type: TextInputType.number),
-    field('Pickup Longitude', pLng, type: TextInputType.number),
-    field('Destination Latitude', dLat, type: TextInputType.number),
-    field('Destination Longitude', dLng, type: TextInputType.number),
-    const ListTile(leading: Icon(Icons.payments), title: Text('Payment: Cash only')),
-    FilledButton(onPressed: loading ? null : book, child: Text(loading ? 'অপেক্ষা করুন...' : 'বুকিং অনুরোধ পাঠান')),
-    if (result.isNotEmpty) SelectableText(result),
-    const SizedBox(height: 12),
-    const Text('নোট: Pickup GPS ফোন থেকে নেওয়া যায়। Destination GPS এখনো ম্যানুয়ালি দিতে হবে। Google Maps route, background GPS ও road-distance fare এখনো যুক্ত হয়নি। Backend বর্তমানে straight-line distance দিয়ে আনুমানিক ভাড়া হিসাব করে।'),
-  ]);
+    );
+  }
 }
 
 class RiderPanel extends StatefulWidget {
