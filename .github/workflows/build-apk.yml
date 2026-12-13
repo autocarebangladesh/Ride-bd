@@ -77,6 +77,37 @@ jobs:
                   s = s.replace(marker, permissions + "\n    " + marker, 1)
           p.write_text(s)
           PY
+      - name: Configure customer and driver build flavors
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle.kts")
+          s = p.read_text()
+          if "dimension = \"rideRole\"" not in s:
+              block = '''
+              flavorDimensions += "rideRole"
+              productFlavors {
+                  create("customer") {
+                      dimension = "rideRole"
+                      applicationId = "com.ridebd.ride_bd"
+                      resValue("string", "app_name", "Ride BD – সম্মানিত যাত্রী")
+                  }
+                  create("driver") {
+                      dimension = "rideRole"
+                      applicationId = "com.ridebd.ride_bd"
+                      resValue("string", "app_name", "Ride BD সম্মানিত ড্রাইভার")
+                  }
+              }
+          '''
+              if "buildTypes {" not in s:
+                  raise SystemExit("Could not locate buildTypes block in generated Gradle file")
+              s = s.replace("    buildTypes {", block + "\n    buildTypes {", 1)
+              p.write_text(s)
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          m = manifest.read_text()
+          m = m.replace('android:label="ride_bd"', 'android:label="@string/app_name"')
+          manifest.write_text(m)
+          PY
       - name: Install packages
         run: flutter pub get
       - name: Verify Ride BD Supabase configuration
@@ -87,28 +118,36 @@ jobs:
           code=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" --max-time 20 "https://xjcinxqubjpgbncwalrc.supabase.co/auth/v1/health" -H "apikey: $SUPABASE_ANON_KEY")
           echo "Supabase Auth health HTTP status: $code"
           test "$code" = "200" || { echo "::error::Ride BD Supabase Auth health check failed"; exit 1; }
-      - name: Build debug APK (retry transient Maven rate limits)
+      - name: Build customer and driver APKs (retry transient Maven rate limits)
         env:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          for attempt in 1 2 3 4 5; do
-            echo "APK build attempt $attempt of 5"
-            if flutter build apk --debug \
-              --dart-define=SUPABASE_URL="https://xjcinxqubjpgbncwalrc.supabase.co" \
-              --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 5 ]; then
-              delay=$((attempt * 30))
-              echo "Build failed; waiting ${delay}s before retrying dependency downloads."
-              sleep "$delay"
+          set -e
+          for role in customer driver; do
+            success=false
+            for attempt in 1 2 3 4 5; do
+              echo "Building $role APK, attempt $attempt of 5"
+              if flutter build apk --debug --flavor "$role" \
+                --dart-define=RIDE_BD_APP_ROLE="$role" \
+                --dart-define=SUPABASE_URL="https://xjcinxqubjpgbncwalrc.supabase.co" \
+                --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"; then
+                success=true
+                break
+              fi
+              if [ "$attempt" -lt 5 ]; then
+                delay=$((attempt * 30))
+                echo "Build failed; waiting ${delay}s before retrying dependency downloads."
+                sleep "$delay"
+              fi
+            done
+            if [ "$success" != "true" ]; then
+              echo "::error::$role APK build failed after 5 attempts."
+              exit 1
             fi
           done
-          echo "::error::APK build failed after 5 attempts."
-          exit 1
       - name: Upload APK artifact
         uses: actions/upload-artifact@v6
         with:
-          name: ride-bd-debug-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: ride-bd-customer-driver-debug-apks
+          path: build/app/outputs/flutter-apk/app-*-debug.apk
           retention-days: 7
