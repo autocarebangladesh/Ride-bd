@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'home_screen.dart';
 import 'ride_api.dart';
@@ -260,7 +261,69 @@ class _RiderApplicationScreenState extends State<_RiderApplicationScreen> {
   final color = TextEditingController();
   String vehicleType = 'bike';
   bool saving = false;
+  bool uploadingPhoto = false;
+  String? avatarUrl;
   String message = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDriverPhoto();
+  }
+
+  Future<void> _loadDriverPhoto() async {
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (userId == null) return;
+    try {
+      final row = await Supabase.instance.client.from('rbd_profiles')
+          .select('avatar_path').eq('id', userId).maybeSingle();
+      final path = row?['avatar_path'] as String?;
+      if (path == null || path.isEmpty) return;
+      final url = await Supabase.instance.client.storage
+          .from('rbd-profile-photos').createSignedUrl(path, 3600);
+      if (mounted) setState(() => avatarUrl = url);
+    } catch (_) {
+      // Profile photo is optional; registration remains available if loading fails.
+    }
+  }
+
+  Future<void> _chooseDriverPhoto() async {
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (userId == null) return;
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery, imageQuality: 82, maxWidth: 1200);
+      if (picked == null) return;
+      final extension = picked.name.split('.').last.toLowerCase();
+      final mime = switch (extension) {
+        'jpg' || 'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        _ => '',
+      };
+      if (mime.isEmpty) {
+        if (mounted) setState(() => message = 'JPG, PNG অথবা WEBP ছবি নির্বাচন করুন।');
+        return;
+      }
+      if (mounted) setState(() { uploadingPhoto = true; message = ''; });
+      final path = '$userId/avatar.$extension';
+      await Supabase.instance.client.storage.from('rbd-profile-photos').uploadBinary(
+        path, await picked.readAsBytes(),
+        fileOptions: FileOptions(contentType: mime, upsert: true));
+      await Supabase.instance.client.from('rbd_profiles')
+          .update({'avatar_path': path}).eq('id', userId);
+      final url = await Supabase.instance.client.storage
+          .from('rbd-profile-photos').createSignedUrl(path, 3600);
+      if (mounted) setState(() {
+        avatarUrl = url;
+        message = 'প্রোফাইল ছবি আপলোড হয়েছে।';
+      });
+    } catch (e) {
+      if (mounted) setState(() => message = 'ছবি আপলোড হয়নি: $e');
+    } finally {
+      if (mounted) setState(() => uploadingPhoto = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -324,6 +387,35 @@ class _RiderApplicationScreenState extends State<_RiderApplicationScreen> {
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 20),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(children: [
+              CircleAvatar(
+                radius: 32,
+                backgroundColor: const Color(0xFFE4F2EC),
+                backgroundImage: avatarUrl == null ? null : NetworkImage(avatarUrl!),
+                child: avatarUrl == null
+                    ? const Icon(Icons.person, size: 34, color: Color(0xFF087F5B))
+                    : null,
+              ),
+              const SizedBox(width: 14),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('আপনার প্রোফাইল ছবি', style: TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                const Text('JPG, PNG বা WEBP · সর্বোচ্চ ৫ MB', style: TextStyle(fontSize: 12)),
+                TextButton.icon(
+                  onPressed: uploadingPhoto ? null : _chooseDriverPhoto,
+                  icon: uploadingPhoto
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.add_a_photo_outlined),
+                  label: Text(uploadingPhoto ? 'আপলোড হচ্ছে...' : 'ছবি নির্বাচন করুন'),
+                ),
+              ])),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 12),
         SegmentedButton<String>(
           segments: const [
             ButtonSegment(value: 'bike', label: Text('Bike'), icon: Icon(Icons.two_wheeler)),
