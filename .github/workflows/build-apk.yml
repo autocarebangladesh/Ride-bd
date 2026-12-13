@@ -36,7 +36,7 @@ jobs:
           if settings.exists():
               text = settings.read_text()
               if "com.google.gms.google-services" not in text:
-                  text, count = re.subn(r"plugins\\s*\\{", 'plugins {\\n    id("com.google.gms.google-services") version "4.4.2" apply false', text, count=1)
+                  text, count = re.subn(r"plugins\s*\{", 'plugins {\n    id("com.google.gms.google-services") version "4.4.2" apply false', text, count=1)
                   if count != 1:
                       raise SystemExit("Could not add Google Services plugin to settings.gradle.kts")
                   settings.write_text(text)
@@ -45,7 +45,7 @@ jobs:
           if app_gradle.exists():
               text = app_gradle.read_text()
               if "com.google.gms.google-services" not in text:
-                  text, count = re.subn(r"plugins\\s*\\{", 'plugins {\\n    id("com.google.gms.google-services")', text, count=1)
+                  text, count = re.subn(r"plugins\s*\{", 'plugins {\n    id("com.google.gms.google-services")', text, count=1)
                   if count != 1:
                       raise SystemExit("Could not add Google Services plugin to app/build.gradle.kts")
                   app_gradle.write_text(text)
@@ -55,7 +55,7 @@ jobs:
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           text = manifest.read_text()
           if "android.permission.POST_NOTIFICATIONS" not in text:
-              text = text.replace("<application", '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\\n    <application', 1)
+              text = text.replace("<application", '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application', 1)
               manifest.write_text(text)
           PY
       - name: Add foreground GPS permissions
