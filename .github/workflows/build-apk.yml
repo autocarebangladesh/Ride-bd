@@ -33,10 +33,14 @@ jobs:
           permissions = '''<uses-permission android:name="android.permission.INTERNET" />
               <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
               <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+              <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
           '''
-          if "ACCESS_FINE_LOCATION" not in s:
-              s = s.replace(marker, permissions + "\n    " + marker, 1)
-              p.write_text(s)
+          for permission in ["ACCESS_FINE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "FOREGROUND_SERVICE_LOCATION"]:
+              if permission not in s:
+                  s = s.replace(marker, permissions + "\n    " + marker, 1)
+          p.write_text(s)
           PY
       - name: Install packages
         run: flutter pub get
