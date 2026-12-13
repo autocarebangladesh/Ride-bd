@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -66,6 +67,9 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
   bool resolvingAddress = false;
   bool loadingRoute = false;
   Map<String, dynamic> fareSettings = {};
+  final trackingRideId = TextEditingController();
+  Map<String, dynamic>? trackedRide;
+  Timer? trackingTimer;
 
   @override
   void initState() {
@@ -106,6 +110,8 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
   void dispose() {
     pickup.dispose();
     destination.dispose();
+    trackingRideId.dispose();
+    trackingTimer?.cancel();
     super.dispose();
   }
 
@@ -270,12 +276,32 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
         destinationLng: d.longitude,
         estimatedMinutes: (routeMinutes ?? 0).toDouble(),
       );
-      if (mounted) setState(() => result = 'বুকিং অনুরোধ তৈরি হয়েছে। Ride ID: $id');
+      if (mounted) setState(() { result = 'বুকিং অনুরোধ তৈরি হয়েছে। Ride ID: $id'; trackingRideId.text = id; });
     } catch (e) {
       if (mounted) setState(() => result = 'বুকিং হয়নি: $e');
     } finally {
       if (mounted) setState(() => loading = false);
     }
+  }
+
+  Future<void> refreshTrackedRide() async {
+    final id = trackingRideId.text.trim();
+    if (id.isEmpty) return;
+    try {
+      final rows = await RideApi.trackRide(id);
+      if (!mounted || rows.isEmpty) return;
+      setState(() => trackedRide = Map<String, dynamic>.from(rows.first as Map));
+      final status = trackedRide?['status']?.toString();
+      if (status == 'completed' || status == 'cancelled') trackingTimer?.cancel();
+    } catch (e) {
+      if (mounted) setState(() => result = 'রাইডের অবস্থা পাওয়া যায়নি: $e');
+    }
+  }
+
+  void startRideTracking() {
+    trackingTimer?.cancel();
+    refreshTrackedRide();
+    trackingTimer = Timer.periodic(const Duration(seconds: 10), (_) => refreshTrackedRide());
   }
 
   String pointLabel(LatLng? point) => point == null
@@ -414,6 +440,17 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
             ),
           ),
         ),
+        const SizedBox(height: 12),
+        const Text('আপনার বুকিং ট্র্যাক করুন', style: TextStyle(fontWeight: FontWeight.bold)),
+        TextField(controller: trackingRideId, decoration: const InputDecoration(labelText: 'Ride ID', border: OutlineInputBorder())),
+        const SizedBox(height: 6),
+        OutlinedButton.icon(onPressed: startRideTracking, icon: const Icon(Icons.gps_fixed), label: const Text('রাইডের অবস্থা দেখুন')),
+        if (trackedRide != null)
+          Card(child: ListTile(
+            leading: const Icon(Icons.local_taxi),
+            title: Text('স্ট্যাটাস: ${trackedRide!['status']}'),
+            subtitle: Text('ভাড়া: ৳${trackedRide!['estimated_fare'] ?? '—'} · Rider GPS: ${trackedRide!['rider_lat'] ?? 'অপেক্ষায়'}, ${trackedRide!['rider_lng'] ?? ''}'),
+          )),
         const ListTile(
           contentPadding: EdgeInsets.zero,
           leading: Icon(Icons.payments_outlined),
@@ -456,9 +493,68 @@ class _RiderPanelState extends State<RiderPanel> {
   bool loading = false;
   String message = '';
   dynamic summary;
+  List<dynamic> availableRides = [];
+  StreamSubscription<Position>? locationSubscription;
+  Timer? rideRefreshTimer;
 
   @override
-  void dispose() { rideId.dispose(); commissionAmount.dispose(); commissionReference.dispose(); super.dispose(); }
+  void initState() {
+    super.initState();
+  }
+
+  @override
+  void dispose() {
+    locationSubscription?.cancel();
+    rideRefreshTimer?.cancel();
+    rideId.dispose();
+    commissionAmount.dispose();
+    commissionReference.dispose();
+    super.dispose();
+  }
+
+  Future<void> startGpsAndMatching() async {
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+        throw Exception('Rider GPS permission প্রয়োজন');
+      }
+      if (!await Geolocator.isLocationServiceEnabled()) throw Exception('ফোনের GPS চালু করুন');
+      final first = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high));
+      await RideApi.updateRiderLocation(first.latitude, first.longitude);
+      await locationSubscription?.cancel();
+      locationSubscription = Geolocator.getPositionStream(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 30)).listen((position) {
+        RideApi.updateRiderLocation(position.latitude, position.longitude).catchError((_) {});
+      });
+      rideRefreshTimer?.cancel();
+      await loadAvailableRides();
+      rideRefreshTimer = Timer.periodic(const Duration(seconds: 10), (_) => loadAvailableRides());
+    } catch (e) {
+      if (mounted) setState(() => message = 'GPS/Matching চালু হয়নি: $e');
+    }
+  }
+
+  Future<void> stopGpsAndMatching() async {
+    await locationSubscription?.cancel();
+    locationSubscription = null;
+    rideRefreshTimer?.cancel();
+    rideRefreshTimer = null;
+  }
+
+  Future<void> loadAvailableRides() async {
+    try {
+      final rows = await RideApi.availableRides();
+      if (mounted) setState(() => availableRides = rows);
+    } catch (_) {}
+  }
+
+  Future<void> acceptAvailableRide(String id) async {
+    await runAction(() async {
+      await RideApi.acceptRide(id);
+      await loadAvailableRides();
+      rideId.text = id;
+    }, 'Ride গ্রহণ করা হয়েছে');
+  }
 
   Future<void> runAction(Future<void> Function() action, String success) async {
     setState(() { loading = true; message = ''; });
@@ -491,8 +587,18 @@ class _RiderPanelState extends State<RiderPanel> {
       onChanged: loading ? null : (v) => runAction(() async {
         await RideApi.setRiderOnline(v);
         if (mounted) setState(() => online = v);
+        if (v) { await startGpsAndMatching(); } else { await stopGpsAndMatching(); }
       }, v ? 'আপনি Online হয়েছেন' : 'আপনি Offline হয়েছেন'),
     ),
+    const Divider(),
+    Row(children: [Expanded(child: Text('কাছাকাছি রাইড (১৫ কিমির মধ্যে)', style: Theme.of(context).textTheme.titleMedium)), IconButton(onPressed: loadAvailableRides, icon: const Icon(Icons.refresh))]),
+    if (availableRides.isEmpty) const Text('এখনো কোনো কাছাকাছি বুকিং নেই। Online ও GPS চালু রাখুন।'),
+    ...availableRides.map((ride) => Card(child: ListTile(
+      title: Text('${ride['vehicle_type']} · ৳${ride['estimated_fare']}'),
+      subtitle: Text('${ride['pickup_address']} → ${ride['destination_address']}\\nPickup থেকে ${(ride['distance_km'] as num).toStringAsFixed(1)} কিমি দূরে'),
+      isThreeLine: true,
+      trailing: FilledButton(onPressed: loading ? null : () => acceptAvailableRide(ride['ride_id'].toString()), child: const Text('Accept')),
+    ))),
     const Divider(),
     const Text('Ride পরিচালনা', style: TextStyle(fontWeight: FontWeight.bold)),
     TextField(controller: rideId, decoration: const InputDecoration(labelText: 'Ride ID', border: OutlineInputBorder())),
