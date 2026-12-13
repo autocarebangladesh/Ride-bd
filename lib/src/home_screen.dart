@@ -1676,7 +1676,7 @@ class _RiderPanelState extends State<RiderPanel> {
             icon: const Icon(Icons.badge_outlined), label: const Text('NID ছবি'),
           ),
           OutlinedButton.icon(
-            onPressed: uploadingDocument ? null : () => uploadRiderDocument('driving_license'),
+            onPressed: uploadingDocument ? null : () => uploadRiderDocument('license'),
             icon: const Icon(Icons.credit_card), label: const Text('Driving License'),
           ),
           OutlinedButton.icon(
@@ -1834,6 +1834,35 @@ class _AdminPanelState extends State<AdminPanel> {
     } catch (e) {
       if (mounted) setState(() => message = 'Admin Management লোড হয়নি: ' + e.toString());
     } finally { if (mounted) setState(() => managementLoading = false); }
+  }
+
+  Future<void> viewRiderDocument(String path) async {
+    try {
+      final signedUrl = await Supabase.instance.client.storage
+          .from('rbd-rider-documents')
+          .createSignedUrl(path, 600);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => Dialog(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: InteractiveViewer(
+              child: Image.network(
+                signedUrl,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text('ডকুমেন্ট দেখা যাচ্ছে না। আবার চেষ্টা করুন।'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) setState(() => message = 'ডকুমেন্ট খোলা যায়নি: $e');
+    }
   }
 
   Future<void> reviewRiderDocument(String id, String decision) async {
@@ -2073,6 +2102,11 @@ class _AdminPanelState extends State<AdminPanel> {
       title: Text('${doc['document_type']} · ${doc['approval_status']}'),
       subtitle: Text('Rider ID: ${doc['rider_user_id']}'),
       trailing: Wrap(spacing: 0, children: [
+        IconButton(
+          tooltip: 'ডকুমেন্ট দেখুন',
+          onPressed: () => viewRiderDocument(doc['file_path'].toString()),
+          icon: const Icon(Icons.visibility_outlined),
+        ),
         IconButton(
           tooltip: 'Approve',
           onPressed: loading || doc['approval_status'] == 'approved' ? null : () => reviewRiderDocument(doc['id'].toString(), 'approved'),
