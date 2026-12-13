@@ -74,20 +74,20 @@ jobs:
           # Required by current Android plugins used by Ride BD.
           gradle = app_gradle.read_text()
           if 'ndkVersion = "27.0.12077973"' not in gradle:
-              gradle = re.sub(r'android\\s*\\{', 'android {\\n    ndkVersion = "27.0.12077973"', gradle, count=1)
+              gradle = re.sub(r'android\s*\{', 'android {\n    ndkVersion = "27.0.12077973"', gradle, count=1)
           if "isCoreLibraryDesugaringEnabled = true" not in gradle:
               gradle = re.sub(
-                  r'compileOptions\\s*\\{',
-                  'compileOptions {\\n        isCoreLibraryDesugaringEnabled = true',
+                  r'compileOptions\s*\{',
+                  'compileOptions {\n        isCoreLibraryDesugaringEnabled = true',
                   gradle, count=1)
           if "coreLibraryDesugaring(" not in gradle:
               if "dependencies {" in gradle:
                   gradle = gradle.replace(
                       "dependencies {",
-                      'dependencies {\\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")',
+                      'dependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")',
                       1)
               else:
-                  gradle += '\\ndependencies {\\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\\n}\\n'
+                  gradle += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
           app_gradle.write_text(gradle)
 
           manifest = Path("android/app/src/main/AndroidManifest.xml")
