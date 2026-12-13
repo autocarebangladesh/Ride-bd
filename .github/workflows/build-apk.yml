@@ -23,6 +23,41 @@ jobs:
           flutter-version: '3.29.3'
       - name: Generate Android platform project
         run: flutter create --platforms=android --project-name ride_bd --org com.ridebd .
+      - name: Configure Firebase Android app
+        run: |
+          set -e
+          mkdir -p android/app
+          cp firebase/google-services.json android/app/google-services.json
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          settings = Path("android/settings.gradle.kts")
+          if settings.exists():
+              text = settings.read_text()
+              if "com.google.gms.google-services" not in text:
+                  text, count = re.subn(r"plugins\\s*\\{", 'plugins {\\n    id("com.google.gms.google-services") version "4.4.2" apply false', text, count=1)
+                  if count != 1:
+                      raise SystemExit("Could not add Google Services plugin to settings.gradle.kts")
+                  settings.write_text(text)
+
+          app_gradle = Path("android/app/build.gradle.kts")
+          if app_gradle.exists():
+              text = app_gradle.read_text()
+              if "com.google.gms.google-services" not in text:
+                  text, count = re.subn(r"plugins\\s*\\{", 'plugins {\\n    id("com.google.gms.google-services")', text, count=1)
+                  if count != 1:
+                      raise SystemExit("Could not add Google Services plugin to app/build.gradle.kts")
+                  app_gradle.write_text(text)
+          else:
+              raise SystemExit("Generated android/app/build.gradle.kts not found")
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          text = manifest.read_text()
+          if "android.permission.POST_NOTIFICATIONS" not in text:
+              text = text.replace("<application", '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\\n    <application', 1)
+              manifest.write_text(text)
+          PY
       - name: Add foreground GPS permissions
         run: |
           python3 - <<'PY'
