@@ -28,6 +28,8 @@ jobs:
         run: flutter create --platforms=web --project-name ride_bd --org com.ridebd .
       - name: Install packages
         run: flutter pub get
+      - name: Run Flutter smoke tests
+        run: flutter test --no-pub
       - name: Verify Supabase connection
         env:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
