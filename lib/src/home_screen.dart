@@ -1966,7 +1966,7 @@ class _RiderPanelState extends State<RiderPanel> {
     }
   }
 
-  Future<void> startGpsAndMatching() async {
+  Future<void> startGpsAndMatching({bool enableOnlineAfterGps = false}) async {
     try {
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
@@ -1977,7 +1977,7 @@ class _RiderPanelState extends State<RiderPanel> {
       final gpsSettings = AndroidSettings(
         accuracy: LocationAccuracy.high,
         distanceFilter: 30,
-        intervalDuration: Duration(seconds: 10),
+        intervalDuration: const Duration(seconds: 10),
         foregroundNotificationConfig: ForegroundNotificationConfig(
           notificationTitle: 'Ride BD Rider GPS',
           notificationText: 'আপনি Online আছেন — Rider অবস্থান আপডেট হচ্ছে',
@@ -1985,22 +1985,28 @@ class _RiderPanelState extends State<RiderPanel> {
           setOngoing: true,
         ),
       );
+
+      // Do not mark the rider Online until a fresh GPS fix is stored successfully.
       final first = await Geolocator.getCurrentPosition(locationSettings: gpsSettings);
       await RideApi.updateRiderLocation(first.latitude, first.longitude);
+      if (enableOnlineAfterGps) {
+        await RideApi.setRiderOnline(true);
+        if (mounted) setState(() => online = true);
+      }
+
       await locationSubscription?.cancel();
       locationSubscription = Geolocator.getPositionStream(locationSettings: gpsSettings).listen((position) {
         RideApi.updateRiderLocation(position.latitude, position.longitude).catchError((_) {});
       });
       rideRefreshTimer?.cancel();
       gpsHeartbeatTimer?.cancel();
+
+      // Show nearby rides only after GPS and Online state are both confirmed.
       await loadAvailableRides();
-      // Show newly-created nearby rides quickly while the driver keeps the app open.
       rideRefreshTimer = Timer.periodic(
         const Duration(seconds: 10),
         (_) => loadAvailableRides(),
       );
-      // Refresh last_seen even when the driver is stationary; accept checks
-      // require a recent GPS heartbeat.
       gpsHeartbeatTimer = Timer.periodic(const Duration(seconds: 30), (_) async {
         try {
           final position = await Geolocator.getCurrentPosition(locationSettings: gpsSettings);
@@ -2008,11 +2014,13 @@ class _RiderPanelState extends State<RiderPanel> {
         } catch (_) {}
       });
     } catch (e) {
+      await stopGpsAndMatching();
       try { await RideApi.setRiderOnline(false); } catch (_) {}
       if (mounted) setState(() {
         online = false;
-        message = 'GPS/Matching চালু হয়নি, তাই আপনাকে Offline করা হয়েছে: $e';
+        message = 'GPS/Matching চালু হয়নি, তাই আপনাকে Offline রাখা হয়েছে: $e';
       });
+      rethrow;
     }
   }
 
@@ -2251,10 +2259,14 @@ class _RiderPanelState extends State<RiderPanel> {
       subtitle: const Text('Approved rider account ও approved vehicle প্রয়োজন'),
       value: online,
       onChanged: loading ? null : (v) => runAction(() async {
-        await RideApi.setRiderOnline(v);
-        if (mounted) setState(() => online = v);
-        if (v) { await startGpsAndMatching(); } else { await stopGpsAndMatching(); }
-      }, v ? 'আপনি Online হয়েছেন' : 'আপনি Offline হয়েছেন'),
+        if (v) {
+          await startGpsAndMatching(enableOnlineAfterGps: true);
+        } else {
+          await RideApi.setRiderOnline(false);
+          await stopGpsAndMatching();
+          if (mounted) setState(() => online = false);
+        }
+      }, v ? 'GPS যাচাই হয়েছে, আপনি Online' : 'আপনি Offline হয়েছেন'),
     ),
     Card(child: Padding(
       padding: const EdgeInsets.all(12),
