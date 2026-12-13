@@ -1,4 +1,5 @@
 name: Ride BD Flutter CI
+# CI coverage includes the Admin Control Center feature branch.
 
 on:
   push:
