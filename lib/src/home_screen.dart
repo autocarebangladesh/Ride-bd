@@ -330,9 +330,29 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text('আপনার যাত্রা কোথায়?', style: Theme.of(context).textTheme.headlineSmall),
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [Color(0xFF075B45), Color(0xFF0A9A70)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: const [BoxShadow(color: Color(0x22075B45), blurRadius: 16, offset: Offset(0, 7))],
+          ),
+          child: Row(children: [
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Ride BD', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w700, letterSpacing: 1)),
+              const SizedBox(height: 7),
+              const Text('আপনার যাত্রা\nএখনই শুরু হোক!', style: TextStyle(color: Colors.white, fontSize: 23, height: 1.2, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 8),
+              const Text('নিরাপদ, সহজ ও সাশ্রয়ী যাতায়াত', style: TextStyle(color: Colors.white, fontSize: 12)),
+            ])),
+            const SizedBox(width: 8),
+            Container(width: 82, height: 82, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .15), borderRadius: BorderRadius.circular(24)), child: const Icon(Icons.directions_car_filled_rounded, color: Colors.white, size: 48)),
+          ]),
+        ),
+        const SizedBox(height: 18),
+        Text('আপনার যাত্রা কোথায়?', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: const Color(0xFF123B32))),
         const SizedBox(height: 6),
-        const Text('Bike বা Car বেছে নিন, তারপর ম্যাপে Pickup ও Destination নির্বাচন করুন।'),
+        const Text('Bike বা Car বেছে নিন, তারপর ম্যাপে Pickup ও Destination নির্বাচন করুন।', style: TextStyle(color: Color(0xFF687A74))),
         const SizedBox(height: 14),
         SegmentedButton<String>(
           segments: const [
@@ -579,7 +599,23 @@ class _RiderPanelState extends State<RiderPanel> {
 
   @override
   Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
-    Text('Rider Dashboard', style: Theme.of(context).textTheme.headlineSmall),
+    Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Color(0xFF123B32), Color(0xFF087F5B)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Row(children: [
+        const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('RIDE BD PARTNER', style: TextStyle(color: Colors.white70, fontSize: 11, letterSpacing: 1.1, fontWeight: FontWeight.w700)),
+          SizedBox(height: 6),
+          Text('Rider Dashboard', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
+          SizedBox(height: 4),
+          Text('আপনার আয়, আপনার যাত্রা', style: TextStyle(color: Colors.white70, fontSize: 12)),
+        ])),
+        const Icon(Icons.two_wheeler_rounded, color: Colors.white, size: 48),
+      ]),
+    ),
     SwitchListTile(
       title: Text(online ? 'Online' : 'Offline'),
       subtitle: const Text('Approved rider account ও approved vehicle প্রয়োজন'),
