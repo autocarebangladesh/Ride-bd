@@ -146,6 +146,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
   bool loadingHistory = false;
   List<dynamic> customerNotifications = [];
   bool loadingNotifications = false;
+  dynamic customerNotificationChannel;
   final supportSubject = TextEditingController();
   final supportMessage = TextEditingController();
   List<dynamic> supportTickets = [];
@@ -315,6 +316,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
       if (!mounted) return;
       loadCustomerHistory();
       loadCustomerNotifications();
+      subscribeCustomerNotifications();
       loadSupportTickets();
       loadCustomerProfile();
       loadSavedPlaces();
@@ -463,6 +465,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     referralApplyController.dispose();
     trackingTimer?.cancel();
     placeSearchTimer?.cancel();
+    customerNotificationChannel?.unsubscribe();
     super.dispose();
   }
 
@@ -1090,6 +1093,28 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     } finally {
       if (mounted) setState(() => loadingNotifications = false);
     }
+  }
+
+  void subscribeCustomerNotifications() {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return;
+    customerNotificationChannel = Supabase.instance.client
+        .channel('rbd-customer-notifications-${user.id}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'rbd_notifications',
+          callback: (payload) {
+            if (payload.newRecord['user_id']?.toString() != user.id) return;
+            loadCustomerNotifications();
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(payload.newRecord['title']?.toString() ?? 'নতুন Notification')),
+              );
+            }
+          },
+        )
+        .subscribe();
   }
 
   Future<void> readCustomerNotification(String id) async {
@@ -1834,6 +1859,7 @@ class _RiderPanelState extends State<RiderPanel> {
   bool loadingRiderHistory = false;
   List<dynamic> riderNotifications = [];
   bool loadingNotifications = false;
+  dynamic riderNotificationChannel;
   bool uploadingDocument = false;
   String? riderAvatarUrl;
   bool uploadingRiderAvatar = false;
@@ -1847,6 +1873,8 @@ class _RiderPanelState extends State<RiderPanel> {
     loadMyVehicle();
     loadRiderAvatar();
     loadRiderHistory();
+    loadRiderNotifications();
+    subscribeRiderNotifications();
     restoreOnlineState();
   }
 
@@ -1855,6 +1883,7 @@ class _RiderPanelState extends State<RiderPanel> {
     locationSubscription?.cancel();
     rideRefreshTimer?.cancel();
     gpsHeartbeatTimer?.cancel();
+    riderNotificationChannel?.unsubscribe();
     rideId.dispose();
     vehicleBrand.dispose();
     vehicleModel.dispose();
@@ -2196,6 +2225,28 @@ class _RiderPanelState extends State<RiderPanel> {
     } finally {
       if (mounted) setState(() => loadingNotifications = false);
     }
+  }
+
+  void subscribeRiderNotifications() {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return;
+    riderNotificationChannel = Supabase.instance.client
+        .channel('rbd-rider-notifications-${user.id}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'rbd_notifications',
+          callback: (payload) {
+            if (payload.newRecord['user_id']?.toString() != user.id) return;
+            loadRiderNotifications();
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(payload.newRecord['title']?.toString() ?? 'নতুন Notification')),
+              );
+            }
+          },
+        )
+        .subscribe();
   }
 
   Future<void> readRiderNotification(String id) async {
