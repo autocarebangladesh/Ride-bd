@@ -71,6 +71,11 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
   Map<String, dynamic>? trackedRide;
   LatLng? riderPoint;
   Timer? trackingTimer;
+  Timer? placeSearchTimer;
+  String? activePlaceField;
+  bool searchingPlaces = false;
+  List<Map<String, dynamic>> pickupSuggestions = [];
+  List<Map<String, dynamic>> destinationSuggestions = [];
 
   @override
   void initState() {
@@ -113,7 +118,134 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     destination.dispose();
     trackingRideId.dispose();
     trackingTimer?.cancel();
+    placeSearchTimer?.cancel();
     super.dispose();
+  }
+
+  void onPlaceQueryChanged(String query, bool isPickup) {
+    final field = isPickup ? 'pickup' : 'destination';
+    placeSearchTimer?.cancel();
+    setState(() {
+      activePlaceField = field;
+      if (isPickup) {
+        pickupPoint = null;
+        pickupSuggestions = [];
+      } else {
+        destinationPoint = null;
+        destinationSuggestions = [];
+      }
+      routePoints = [];
+      routeKm = null;
+      routeMinutes = null;
+    });
+    if (query.trim().length < 2) {
+      setState(() => searchingPlaces = false);
+      return;
+    }
+    placeSearchTimer = Timer(const Duration(milliseconds: 550), () {
+      searchPlaces(query.trim(), isPickup);
+    });
+  }
+
+  Future<void> searchPlaces(String query, bool isPickup) async {
+    if (!mounted) return;
+    setState(() => searchingPlaces = true);
+    try {
+      final uri = Uri.https('nominatim.openstreetmap.org', '/search', {
+        'q': query,
+        'format': 'jsonv2',
+        'addressdetails': '1',
+        'limit': '7',
+        'countrycodes': 'bd',
+      });
+      final response = await http.get(uri, headers: {
+        'User-Agent': 'RideBD/1.0 (Bangladesh ride booking app)',
+        'Accept-Language': 'bn,en',
+      }).timeout(const Duration(seconds: 12));
+      if (response.statusCode != 200) throw Exception('স্থান খোঁজা যাচ্ছে না');
+      final data = jsonDecode(response.body) as List<dynamic>;
+      if (!mounted) return;
+      setState(() {
+        final found = data.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+        if (isPickup && activePlaceField == 'pickup') {
+          pickupSuggestions = found;
+        } else if (!isPickup && activePlaceField == 'destination') {
+          destinationSuggestions = found;
+        }
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          if (isPickup) pickupSuggestions = [];
+          else destinationSuggestions = [];
+        });
+      }
+    } finally {
+      if (mounted) setState(() => searchingPlaces = false);
+    }
+  }
+
+  String placeTitle(Map<String, dynamic> place) {
+    final address = place['address'];
+    if (address is Map) {
+      for (final key in ['amenity', 'building', 'road', 'suburb', 'neighbourhood',
+        'village', 'town', 'city', 'municipality', 'county', 'state']) {
+        final value = address[key];
+        if (value is String && value.trim().isNotEmpty) return value.trim();
+      }
+    }
+    return (place['name'] as String?)?.trim().isNotEmpty == true
+        ? (place['name'] as String).trim()
+        : (place['display_name'] as String? ?? 'স্থান');
+  }
+
+  Widget placeSuggestionList(bool isPickup) {
+    final isActive = activePlaceField == (isPickup ? 'pickup' : 'destination');
+    final items = isPickup ? pickupSuggestions : destinationSuggestions;
+    if (!isActive || items.isEmpty) return const SizedBox.shrink();
+    return Card(
+      margin: const EdgeInsets.only(top: 4, bottom: 10),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: items.map((place) => ListTile(
+          dense: true,
+          leading: const Icon(Icons.location_on_outlined, color: Color(0xFF087F5B)),
+          title: Text(placeTitle(place), maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text(place['display_name']?.toString() ?? '',
+            maxLines: 2, overflow: TextOverflow.ellipsis),
+          onTap: () => selectSuggestedPlace(place, isPickup),
+        )).toList(),
+      ),
+    );
+  }
+
+  Future<void> selectSuggestedPlace(Map<String, dynamic> place, bool isPickup) async {
+    final lat = double.tryParse(place['lat']?.toString() ?? '');
+    final lon = double.tryParse(place['lon']?.toString() ?? '');
+    if (lat == null || lon == null) return;
+    final point = LatLng(lat, lon);
+    final label = (place['display_name'] as String?) ?? placeTitle(place);
+    placeSearchTimer?.cancel();
+    setState(() {
+      if (isPickup) {
+        pickupPoint = point;
+        pickup.text = label;
+        pickupSuggestions = [];
+        selectingPickup = false;
+      } else {
+        destinationPoint = point;
+        destination.text = label;
+        destinationSuggestions = [];
+      }
+      activePlaceField = null;
+      routePoints = [];
+      routeKm = null;
+      routeMinutes = null;
+    });
+    mapController.move(point, 15);
+    if (pickupPoint != null && destinationPoint != null) {
+      await loadRoadRoute(pickupPoint!, destinationPoint!);
+    }
   }
 
   Future<void> choosePoint(LatLng point) async {
@@ -403,21 +535,29 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
         const SizedBox(height: 14),
         TextField(
           controller: pickup,
+          onChanged: (value) => onPlaceQueryChanged(value, true),
           decoration: const InputDecoration(
-            labelText: 'Pickup-এর নাম/ঠিকানা (ঐচ্ছিক)',
+            labelText: 'Pickup এলাকা/স্থান লিখুন',
+            hintText: 'যেমন: মহাখালী, উত্তরা, গুলশান',
             prefixIcon: Icon(Icons.trip_origin),
             border: OutlineInputBorder(),
           ),
         ),
+        if (searchingPlaces && activePlaceField == 'pickup') const LinearProgressIndicator(),
+        placeSuggestionList(true),
         const SizedBox(height: 10),
         TextField(
           controller: destination,
+          onChanged: (value) => onPlaceQueryChanged(value, false),
           decoration: const InputDecoration(
-            labelText: 'গন্তব্যের নাম/ঠিকানা (ঐচ্ছিক)',
+            labelText: 'গন্তব্যের এলাকা/স্থান লিখুন',
+            hintText: 'যেমন: মিরপুর, বনানী, মতিঝিল',
             prefixIcon: Icon(Icons.place),
             border: OutlineInputBorder(),
           ),
         ),
+        if (searchingPlaces && activePlaceField == 'destination') const LinearProgressIndicator(),
+        placeSuggestionList(false),
         const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: locating ? null : useCurrentLocation,
