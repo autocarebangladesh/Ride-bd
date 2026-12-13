@@ -2187,6 +2187,12 @@ class _RiderPanelState extends State<RiderPanel> {
       ]),
     ),
     const RideBdDriverRewardsCard(),
+    if (!online &&
+        !loadingRiderHistory &&
+        !riderHistory.any((ride) =>
+            ['accepted', 'driver_arriving', 'in_progress']
+                .contains(ride['ride_status'])))
+      const RideBdAdMobBanner(audience: 'driver'),
     Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
