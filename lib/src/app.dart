@@ -57,6 +57,7 @@ class _LoginScreenState extends State<_LoginScreen> {
   bool hidePassword = true;
   String message = '';
   bool success = false;
+  bool verificationPending = false;
 
   @override
   void dispose() {
@@ -98,7 +99,7 @@ class _LoginScreenState extends State<_LoginScreen> {
       return;
     }
 
-    setState(() { loading = true; message = ''; success = false; });
+    setState(() { loading = true; message = ''; success = false; verificationPending = false; });
     try {
       final auth = Supabase.instance.client.auth;
       if (signup) {
@@ -115,6 +116,7 @@ class _LoginScreenState extends State<_LoginScreen> {
         if (!mounted) return;
         setState(() {
           success = true;
+          verificationPending = response.session == null;
           message = response.session == null
             ? 'অ্যাকাউন্ট তৈরির অনুরোধ সফল হয়েছে। ইমেইলের Inbox/Spam-এ গিয়ে Ride BD-এর verification link চাপুন। তারপর এখানে লগইন করুন।'
             : 'অ্যাকাউন্ট তৈরি হয়েছে। Ride BD-তে স্বাগতম!';
@@ -126,6 +128,26 @@ class _LoginScreenState extends State<_LoginScreen> {
       if (mounted) setState(() { message = friendlyAuthError(e); success = false; });
     } catch (e) {
       if (mounted) setState(() { message = 'সংযোগ বা সার্ভারে সমস্যা হয়েছে। ইন্টারনেট দেখে আবার চেষ্টা করুন। বিস্তারিত: $e'; success = false; });
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> resendVerification() async {
+    final mail = email.text.trim();
+    if (mail.isEmpty || !mail.contains('@')) {
+      setState(() { message = 'আগে আপনার অ্যাকাউন্টের ইমেইল লিখুন।'; success = false; });
+      return;
+    }
+    setState(() { loading = true; message = ''; success = false; });
+    try {
+      await Supabase.instance.client.auth.resend(type: OtpType.signup, email: mail);
+      if (!mounted) return;
+      setState(() { message = 'ভেরিফিকেশন ইমেইল আবার পাঠানোর অনুরোধ হয়েছে। Inbox, Spam ও Promotions ফোল্ডার দেখুন।'; success = true; });
+    } on AuthException catch (e) {
+      if (mounted) setState(() { message = friendlyAuthError(e); success = false; });
+    } catch (e) {
+      if (mounted) setState(() { message = 'ইমেইল পাঠানো যায়নি। বিস্তারিত: $e'; success = false; });
     } finally {
       if (mounted) setState(() => loading = false);
     }
@@ -169,8 +191,16 @@ class _LoginScreenState extends State<_LoginScreen> {
         onPressed: loading ? null : submit,
         child: Text(loading ? 'অপেক্ষা করুন...' : signup ? 'অ্যাকাউন্ট তৈরি করুন' : 'লগইন'),
       ),
+      if (verificationPending) ...[
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: loading ? null : resendVerification,
+          icon: const Icon(Icons.mark_email_unread_outlined),
+          label: const Text('ভেরিফিকেশন ইমেইল আবার পাঠান'),
+        ),
+      ],
       TextButton(
-        onPressed: loading ? null : () => setState(() { signup = !signup; message = ''; success = false; }),
+        onPressed: loading ? null : () => setState(() { signup = !signup; message = ''; success = false; verificationPending = false; }),
         child: Text(signup ? 'আগে অ্যাকাউন্ট আছে? লগইন করুন' : 'নতুন অ্যাকাউন্ট তৈরি করুন'),
       ),
       if (message.isNotEmpty) ...[
