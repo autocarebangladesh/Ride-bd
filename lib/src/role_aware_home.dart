@@ -87,6 +87,10 @@ class _RoleAwareHomeScreenState extends State<RoleAwareHomeScreen> {
       destinations.add(const NavigationDestination(
         icon: Icon(Icons.admin_panel_settings), label: 'Admin'));
     }
+    if (tabs.isEmpty && rideBdAppRole == 'driver') {
+      return _RiderApplicationScreen(onSubmitted: _detectRoles);
+    }
+
     if (tabs.isEmpty) {
       return Scaffold(
         appBar: AppBar(title: Text(rideBdAppRole == 'driver'
@@ -187,3 +191,121 @@ class _WorkspaceShellState extends State<_WorkspaceShell> {
     ),
   );
 }
+
+
+class _RiderApplicationScreen extends StatefulWidget {
+  const _RiderApplicationScreen({required this.onSubmitted});
+  final Future<void> Function() onSubmitted;
+
+  @override
+  State<_RiderApplicationScreen> createState() => _RiderApplicationScreenState();
+}
+
+class _RiderApplicationScreenState extends State<_RiderApplicationScreen> {
+  final brand = TextEditingController();
+  final model = TextEditingController();
+  final registration = TextEditingController();
+  final color = TextEditingController();
+  String vehicleType = 'bike';
+  bool saving = false;
+  String message = '';
+
+  @override
+  void dispose() {
+    brand.dispose();
+    model.dispose();
+    registration.dispose();
+    color.dispose();
+    super.dispose();
+  }
+
+  Future<void> submit() async {
+    if (brand.text.trim().length < 2 ||
+        model.text.trim().isEmpty ||
+        registration.text.trim().length < 4) {
+      setState(() => message = 'গাড়ির ব্র্যান্ড, মডেল ও সঠিক রেজিস্ট্রেশন নম্বর দিন।');
+      return;
+    }
+    setState(() { saving = true; message = ''; });
+    try {
+      await Supabase.instance.client.rpc('rbd_submit_rider_application', params: {
+        'p_vehicle_type': vehicleType,
+        'p_brand': brand.text.trim(),
+        'p_model': model.text.trim(),
+        'p_registration_number': registration.text.trim(),
+        'p_color': color.text.trim().isEmpty ? null : color.text.trim(),
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Driver আবেদন জমা হয়েছে। Admin অনুমোদনের পর Ride নিতে পারবেন।')),
+      );
+      await widget.onSubmitted();
+    } catch (e) {
+      if (mounted) setState(() => message = 'আবেদন জমা হয়নি: $e');
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('Ride BD সম্মানিত ড্রাইভার'),
+      actions: [
+        IconButton(
+          tooltip: 'লগআউট',
+          onPressed: () => Supabase.instance.client.auth.signOut(),
+          icon: const Icon(Icons.logout),
+        ),
+      ],
+    ),
+    body: ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        const Icon(Icons.two_wheeler, size: 64, color: Color(0xFF087F5B)),
+        const SizedBox(height: 12),
+        Text('Driver Registration', style: Theme.of(context).textTheme.headlineSmall,
+          textAlign: TextAlign.center),
+        const SizedBox(height: 8),
+        const Text(
+          'Ride BD-তে ড্রাইভার হিসেবে কাজ শুরু করতে আপনার গাড়ির তথ্য জমা দিন। Admin যাচাই ও অনুমোদনের পর Online হতে পারবেন।',
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 20),
+        SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(value: 'bike', label: Text('Bike'), icon: Icon(Icons.two_wheeler)),
+            ButtonSegment(value: 'car', label: Text('Car'), icon: Icon(Icons.directions_car)),
+          ],
+          selected: {vehicleType},
+          onSelectionChanged: saving ? null : (value) => setState(() => vehicleType = value.first),
+        ),
+        const SizedBox(height: 12),
+        TextField(controller: brand, textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(labelText: 'গাড়ির ব্র্যান্ড', border: OutlineInputBorder())),
+        const SizedBox(height: 10),
+        TextField(controller: model, textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(labelText: 'মডেল', border: OutlineInputBorder())),
+        const SizedBox(height: 10),
+        TextField(controller: registration, textCapitalization: TextCapitalization.characters,
+          decoration: const InputDecoration(labelText: 'রেজিস্ট্রেশন নম্বর', border: OutlineInputBorder())),
+        const SizedBox(height: 10),
+        TextField(controller: color, textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(labelText: 'রং (ঐচ্ছিক)', border: OutlineInputBorder())),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: saving ? null : submit,
+          icon: const Icon(Icons.send),
+          label: Text(saving ? 'জমা হচ্ছে...' : 'Driver আবেদন জমা দিন'),
+        ),
+        if (message.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Text(message, style: const TextStyle(color: Colors.red)),
+        ],
+        const SizedBox(height: 12),
+        const Text('নোট: আবেদন Pending থাকবে। Admin অনুমোদনের আগে Ride গ্রহণ বা Online হওয়া যাবে না।'),
+      ],
+    ),
+  );
+}
+
