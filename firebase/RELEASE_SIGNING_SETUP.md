@@ -47,11 +47,11 @@ GitHub → Settings → Secrets and variables → Actions → New repository sec
 
 ## 4. Signed AAB তৈরি করুন
 
-GitHub → Actions → **Build Ride BD Signed Release AAB** → Run workflow
+GitHub → Actions → **Build Ride BD Android APK** → Run workflow (অথবা main branch-এ নতুন commit হলে স্বয়ংক্রিয়ভাবে)
 
 - Customer AAB তৈরি হবে।
 - Driver AAB তৈরি হবে শুধু `firebase/google-services-driver.json` repository-তে থাকলে।
-- Build artifact ৩০ দিন সংরক্ষিত থাকবে।
+- Signed APK ও AAB artifact একই workflow run-এ ৩০ দিন সংরক্ষিত থাকবে। Keystore secrets না থাকলে শুধু Debug APK build হবে।
 
 ## 5. Driver Firebase config
 
