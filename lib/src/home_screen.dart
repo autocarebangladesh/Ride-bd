@@ -101,7 +101,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     {'name': 'Hatirjheel', 'display_name': 'Hatirjheel, Bangladesh', 'lat': '23.7500', 'lon': '90.4070'},
     {'name': 'Jatrabari', 'display_name': 'Jatrabari, Bangladesh', 'lat': '23.7104', 'lon': '90.4350'},
     {'name': 'Kakrail', 'display_name': 'Kakrail, Bangladesh', 'lat': '23.7369', 'lon': '90.4070'},
-    {'name': 'Kalabagan', 'display_name': 'Kalabagan, Bangladesh', 'lat': '23. as', 'lon': '90.3830'},
+    {'name': 'Kalabagan', 'display_name': 'Kalabagan, Bangladesh', 'lat': '23.7460', 'lon': '90.3830'},
     {'name': 'Kamrangirchar', 'display_name': 'Kamrangirchar, Bangladesh', 'lat': '23.7200', 'lon': '90.3650'},
     {'name': 'Khilgaon', 'display_name': 'Khilgaon, Bangladesh', 'lat': '23.7500', 'lon': '90.4300'},
     {'name': 'Khilkhet', 'display_name': 'Khilkhet, Bangladesh', 'lat': '23.8300', 'lon': '90.4300'},
