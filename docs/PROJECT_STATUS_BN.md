@@ -25,6 +25,9 @@
 - [x] User-scoped notification RLS
 - [x] Default commission_percent=10 inserted and verified
 - [x] Hardened search_path on SOS/support admin list functions
+- [x] Rider accept RPC now requires rider online, fresh GPS, approved matching vehicle and pickup within 15 km
+- [x] Removed direct rider SELECT policy that exposed all requested rides; rider matching uses the filtered RPC
+- [x] Public fare RPC is now authenticated-only (anon/PUBLIC execute revoked)
 - [x] Optimized auth.uid() RLS expressions and removed one duplicate rider-earnings index
 - [x] Web Build and GitHub Pages deployment succeeded
 
@@ -39,8 +42,7 @@
 - [x] rbd_admin_sos_list_v1 and rbd_admin_support_list_v1 now use an empty search_path
 - [x] Rider-earnings duplicate index removed after confirming the remaining equivalent index is used
 - [x] Latest critical-severity security issue query returned no critical findings
-- [ ] Authenticated SECURITY DEFINER RPCs still produce generic advisor warnings. These functions must remain callable for the app, but each body needs role/ownership validation; do not blanket-revoke them.
-- [ ] Public rbd_get_public_fares() is intentionally callable by anon and returns only public Bike/Car fare fields. Reassess if fares should be private.
+- [ ] 49 authenticated SECURITY DEFINER RPCs still produce generic advisor warnings. Anon execute is revoked; each callable function must retain role/ownership checks. Do not blanket-revoke them because app workflows use these RPCs.
 - [ ] Multiple permissive SELECT-policy performance warnings remain on six tables; do not merge policies without preserving the exact access rules.
 - [ ] Leaked-password protection remains disabled; enable from Supabase Auth settings if the project plan supports it.
 - [ ] Database currently has zero rides, payments, earnings and commission remittances, so transaction flow has not been verified with real test users.
