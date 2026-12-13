@@ -78,6 +78,36 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
   List<Map<String, dynamic>> pickupSuggestions = [];
   List<Map<String, dynamic>> destinationSuggestions = [];
 
+  // Fast local Dhaka area suggestions appear from the first typed character.
+  static const List<Map<String, dynamic>> _dhakaAreas = [
+    {'name': 'Mohakhali', 'display_name': 'Mohakhali, Dhaka', 'lat': '23.7808', 'lon': '90.4125'},
+    {'name': 'Mohammadpur', 'display_name': 'Mohammadpur, Dhaka', 'lat': '23.7663', 'lon': '90.3587'},
+    {'name': 'Motijheel', 'display_name': 'Motijheel, Dhaka', 'lat': '23.7330', 'lon': '90.4172'},
+    {'name': 'Mirpur', 'display_name': 'Mirpur, Dhaka', 'lat': '23.8041', 'lon': '90.3667'},
+    {'name': 'Mirpur 1', 'display_name': 'Mirpur 1, Dhaka', 'lat': '23.7956', 'lon': '90.3537'},
+    {'name': 'Mirpur 10', 'display_name': 'Mirpur 10, Dhaka', 'lat': '23.8069', 'lon': '90.3687'},
+    {'name': 'Mugda', 'display_name': 'Mugda, Dhaka', 'lat': '23.7257', 'lon': '90.4314'},
+    {'name': 'Malibagh', 'display_name': 'Malibagh, Dhaka', 'lat': '23.7500', 'lon': '90.4140'},
+    {'name': 'Mouchak', 'display_name': 'Mouchak, Dhaka', 'lat': '23.7467', 'lon': '90.4123'},
+    {'name': 'Manda', 'display_name': 'Manda, Dhaka', 'lat': '23.7180', 'lon': '90.4350'},
+    {'name': 'Maniknagar', 'display_name': 'Maniknagar, Dhaka', 'lat': '23.7200', 'lon': '90.4250'},
+    {'name': 'Badda', 'display_name': 'Badda, Dhaka', 'lat': '23.7806', 'lon': '90.4260'},
+    {'name': 'Banani', 'display_name': 'Banani, Dhaka', 'lat': '23.7937', 'lon': '90.4066'},
+    {'name': 'Gulshan', 'display_name': 'Gulshan, Dhaka', 'lat': '23.7925', 'lon': '90.4078'},
+    {'name': 'Uttara', 'display_name': 'Uttara, Dhaka', 'lat': '23.8759', 'lon': '90.3795'},
+    {'name': 'Dhanmondi', 'display_name': 'Dhanmondi, Dhaka', 'lat': '23.7461', 'lon': '90.3742'},
+    {'name': 'Farmgate', 'display_name': 'Farmgate, Dhaka', 'lat': '23.7578', 'lon': '90.3890'},
+    {'name': 'Kakrail', 'display_name': 'Kakrail, Dhaka', 'lat': '23.7369', 'lon': '90.4070'},
+    {'name': 'Shahbagh', 'display_name': 'Shahbagh, Dhaka', 'lat': '23.7389', 'lon': '90.3957'},
+    {'name': 'Paltan', 'display_name': 'Paltan, Dhaka', 'lat': '23.7362', 'lon': '90.4140'},
+    {'name': 'Jatrabari', 'display_name': 'Jatrabari, Dhaka', 'lat': '23.7104', 'lon': '90.4350'},
+    {'name': 'Rampura', 'display_name': 'Rampura, Dhaka', 'lat': '23.7639', 'lon': '90.4200'},
+    {'name': 'Tejgaon', 'display_name': 'Tejgaon, Dhaka', 'lat': '23.7639', 'lon': '90.4040'},
+    {'name': 'Khilgaon', 'display_name': 'Khilgaon, Dhaka', 'lat': '23.7500', 'lon': '90.4300'},
+    {'name': 'Savar', 'display_name': 'Savar, Dhaka', 'lat': '23.8583', 'lon': '90.2667'},
+    {'name': 'Gazipur', 'display_name': 'Gazipur, Dhaka', 'lat': '23.9999', 'lon': '90.4203'},
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -139,13 +169,25 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
       routeKm = null;
       routeMinutes = null;
     });
-    if (query.trim().length < 2) {
+    final typed = query.trim();
+    if (typed.isEmpty) {
       setState(() => searchingPlaces = false);
       return;
     }
-    placeSearchTimer = Timer(const Duration(milliseconds: 550), () {
-      searchPlaces(query.trim(), isPickup);
+    final localMatches = _dhakaAreas.where((place) =>
+      place['name']!.toLowerCase().startsWith(typed.toLowerCase())
+    ).toList();
+    setState(() {
+      if (isPickup) pickupSuggestions = localMatches;
+      else destinationSuggestions = localMatches;
+      searchingPlaces = typed.length >= 2;
     });
+    // Remote results add more locations after the instant local matches.
+    if (typed.length >= 2) {
+      placeSearchTimer = Timer(const Duration(milliseconds: 450), () {
+        searchPlaces(typed, isPickup);
+      });
+    }
   }
 
   Future<void> searchPlaces(String query, bool isPickup) async {
@@ -168,10 +210,18 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
       if (!mounted) return;
       setState(() {
         final found = data.map((item) => Map<String, dynamic>.from(item as Map)).toList();
-        if (isPickup && activePlaceField == 'pickup') {
-          pickupSuggestions = found;
-        } else if (!isPickup && activePlaceField == 'destination') {
-          destinationSuggestions = found;
+        final localMatches = _dhakaAreas.where((place) =>
+          place['name']!.toLowerCase().startsWith(query.toLowerCase())
+        ).toList();
+        final combined = <Map<String, dynamic>>[
+          ...localMatches,
+          ...found.where((remote) => !localMatches.any((local) =>
+            local['name']!.toLowerCase() == placeTitle(remote).toLowerCase())),
+        ];
+        if (isPickup && activePlaceField == 'pickup' && pickup.text.trim().toLowerCase().startsWith(query.toLowerCase())) {
+          pickupSuggestions = combined;
+        } else if (!isPickup && activePlaceField == 'destination' && destination.text.trim().toLowerCase().startsWith(query.toLowerCase())) {
+          destinationSuggestions = combined;
         }
       });
     } catch (_) {
