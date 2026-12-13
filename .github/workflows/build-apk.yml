@@ -30,7 +30,7 @@ jobs:
               <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
           '''
           if "ACCESS_FINE_LOCATION" not in s:
-              s = s.replace(marker, permissions + "\\n    " + marker, 1)
+              s = s.replace(marker, permissions + "\n    " + marker, 1)
               p.write_text(s)
           PY
       - name: Install packages
