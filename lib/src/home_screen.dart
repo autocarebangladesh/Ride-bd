@@ -317,6 +317,8 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
       loadCustomerProfile();
       loadSavedPlaces();
       loadMyReferralCode();
+      // Request permission and set the current GPS point as the default pickup.
+      useCurrentLocation();
     });
   }
 
