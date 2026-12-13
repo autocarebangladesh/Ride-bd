@@ -15,6 +15,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'ride_api.dart';
+import 'ride_chat_screen.dart';
 import 'firebase_push_service.dart';
 
 class RideHomeScreen extends StatefulWidget {
@@ -1534,6 +1535,17 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
             label: const Text('বুকিং বাতিল করুন'),
           ),
         if (trackedRide != null && ['accepted', 'driver_arriving', 'in_progress'].contains(trackedRide!['status']))
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => RideChatScreen(
+                rideId: trackingRideId.text.trim(),
+                title: 'ড্রাইভারের সঙ্গে Chat',
+              ),
+            )),
+            icon: const Icon(Icons.chat_bubble_outline_rounded),
+            label: const Text('ড্রাইভারকে মেসেজ দিন'),
+          ),
+        if (trackedRide != null && ['accepted', 'driver_arriving', 'in_progress'].contains(trackedRide!['status']))
           FilledButton.tonalIcon(
             onPressed: loading ? null : sendEmergencySos,
             icon: const Icon(Icons.sos),
@@ -2335,6 +2347,17 @@ class _RiderPanelState extends State<RiderPanel> {
             ]),
             const SizedBox(height: 8),
             Text('${ride['pickup_address']} → ${ride['destination_address']}'),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => RideChatScreen(
+                  rideId: ride['ride_id'].toString(),
+                  title: 'যাত্রীর সঙ্গে Chat',
+                ),
+              )),
+              icon: const Icon(Icons.chat_bubble_outline_rounded),
+              label: const Text('যাত্রীর সঙ্গে Chat'),
+            ),
             const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
