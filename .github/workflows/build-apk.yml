@@ -23,6 +23,8 @@ jobs:
           flutter-version: '3.29.3'
       - name: Generate Android platform project
         run: flutter create --platforms=android --project-name ride_bd --org com.ridebd .
+      - name: Remove generated Flutter starter test
+        run: rm -f test/widget_test.dart
       - name: Configure Firebase Android app
         run: |
           set -e
