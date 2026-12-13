@@ -778,7 +778,14 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
           routeMinutes = (booking['estimated_minutes'] as num?)?.toInt() ?? routeMinutes;
           final originalFare = (booking['original_fare'] as num?)?.toDouble();
           final discount = (booking['discount_amount'] as num?)?.toDouble() ?? 0;
-          result = 'বুকিং তৈরি হয়েছে। Ride ID: $id · দূরত্ব: ${booking['distance_km']} কিমি · ${discount > 0 ? 'মূল ভাড়া ৳${originalFare?.toStringAsFixed(0) ?? '—'} · ছাড় ৳${discount.toStringAsFixed(0)} · ' : ''}Cash ভাড়া: ৳${booking['estimated_fare']}';
+          final nearbyDrivers = (booking['nearby_drivers'] as num?)?.toInt() ?? 0;
+          final pushSent = (booking['push_sent'] as num?)?.toInt() ?? 0;
+          final driverNotice = pushSent > 0
+              ? ' · কাছের ${pushSent} জন ড্রাইভারকে অ্যালার্ট পাঠানো হয়েছে'
+              : nearbyDrivers > 0
+                  ? ' · ড্রাইভার পাওয়া গেছে, তবে ফোনে অ্যালার্ট পৌঁছেনি'
+                  : ' · এখন ১৫ কিমির মধ্যে অনলাইন ড্রাইভার নেই; বুকিং অপেক্ষমাণ';
+          result = 'বুকিং তৈরি হয়েছে। Ride ID: $id · দূরত্ব: ${booking['distance_km']} কিমি · ${discount > 0 ? 'মূল ভাড়া ৳${originalFare?.toStringAsFixed(0) ?? '—'} · ছাড় ৳${discount.toStringAsFixed(0)} · ' : ''}Cash ভাড়া: ৳${booking['estimated_fare']}$driverNotice';
           trackingRideId.text = id;
           trackedRide = null;
           riderPoint = null;
