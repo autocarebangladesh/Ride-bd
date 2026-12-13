@@ -899,6 +899,10 @@ class AdminPanel extends StatefulWidget {
 
 class _AdminPanelState extends State<AdminPanel> {
   dynamic summary;
+  List<dynamic> adminRiders = [], adminUsers = [], pendingVehicles = [], remittances = [];
+  final adminSearch = TextEditingController();
+  String userRoleFilter = 'all';
+  bool managementLoading = false;
   String message = '';
   bool loading = false;
   final Map<String, Map<String, TextEditingController>> fareControllers = {
@@ -915,10 +919,12 @@ class _AdminPanelState extends State<AdminPanel> {
   void initState() {
     super.initState();
     loadFares();
+    loadManagement();
   }
 
   @override
   void dispose() {
+    adminSearch.dispose();
     for (final group in fareControllers.values) {
       for (final controller in group.values) { controller.dispose(); }
     }
@@ -935,6 +941,47 @@ class _AdminPanelState extends State<AdminPanel> {
     } finally {
       if (mounted) setState(() => loading = false);
     }
+  }
+
+
+  Future<void> loadManagement() async {
+    setState(() { managementLoading = true; });
+    try {
+      final results = await Future.wait([
+        RideApi.adminRiders(),
+        RideApi.adminPendingVehicles(),
+        RideApi.adminRemittances(),
+        RideApi.adminUsers(role: userRoleFilter == 'all' ? null : userRoleFilter,
+          search: adminSearch.text.trim().isEmpty ? null : adminSearch.text.trim()),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        adminRiders = results[0]; pendingVehicles = results[1];
+        remittances = results[2]; adminUsers = results[3];
+      });
+    } catch (e) {
+      if (mounted) setState(() => message = 'Admin Management লোড হয়নি: ' + e.toString());
+    } finally { if (mounted) setState(() => managementLoading = false); }
+  }
+
+  Future<void> reviewVehicle(String id, String decision) async {
+    setState(() { loading = true; });
+    try {
+      await RideApi.adminReviewVehicle(id, decision);
+      await loadManagement();
+      if (mounted) setState(() => message = 'Vehicle ' + decision + ' হয়েছে।');
+    } catch (e) { if (mounted) setState(() => message = e.toString()); }
+    finally { if (mounted) setState(() => loading = false); }
+  }
+
+  Future<void> reviewRemittance(String id, String decision) async {
+    setState(() { loading = true; });
+    try {
+      await RideApi.adminReviewRemittance(id, decision);
+      await loadManagement();
+      if (mounted) setState(() => message = 'Commission ' + decision + ' হয়েছে।');
+    } catch (e) { if (mounted) setState(() => message = e.toString()); }
+    finally { if (mounted) setState(() => loading = false); }
   }
 
   Future<void> loadFares() async {
@@ -1019,6 +1066,61 @@ class _AdminPanelState extends State<AdminPanel> {
     fareEditor('car', 'Car'),
     OutlinedButton(onPressed: loading ? null : loadFares, child: const Text('বর্তমান ভাড়া আবার লোড করুন')),
     if (message.isNotEmpty) SelectableText(message),
-    const Text('নোট: Rider/vehicle/document approval, commission remittance review ও user management-এর পূর্ণ UI এখনো বাকি।'),
+
+    const Divider(height: 32),
+    Row(children: [
+      Expanded(child: Text('Rider ও Vehicle Approval', style: Theme.of(context).textTheme.titleLarge)),
+      IconButton(onPressed: managementLoading ? null : loadManagement, icon: const Icon(Icons.refresh)),
+    ]),
+    if (managementLoading) const LinearProgressIndicator(),
+    Text('Rider তালিকা: ' + adminRiders.length.toString() + ' জন'),
+    ...adminRiders.map((r) => Card(child: ListTile(
+      leading: Icon(Icons.circle, color: r['is_online'] == true ? Colors.green : Colors.grey, size: 13),
+      title: Text(r['full_name']?.toString() ?? 'নাম নেই'),
+      subtitle: Text((r['phone'] ?? 'ফোন নেই').toString() + ' · ' + (r['is_online'] == true ? 'Online' : 'Offline')),
+    ))),
+    Text('Pending Vehicle: ' + pendingVehicles.length.toString(), style: Theme.of(context).textTheme.titleMedium),
+    ...pendingVehicles.map((v) => Card(child: ListTile(
+      title: Text('${v['vehicle_type']} · ${v['brand'] ?? ''} ${v['model'] ?? ''}'),
+      subtitle: Text('${v['rider_name'] ?? 'Rider'} · ${v['phone'] ?? ''}\nরেজিস্ট্রেশন: ${v['registration_number'] ?? '—'}'),
+      isThreeLine: true,
+      trailing: Wrap(children: [
+        IconButton(onPressed: loading ? null : () => reviewVehicle(v['vehicle_id'].toString(), 'approved'), icon: const Icon(Icons.check_circle, color: Colors.green)),
+        IconButton(onPressed: loading ? null : () => reviewVehicle(v['vehicle_id'].toString(), 'rejected'), icon: const Icon(Icons.cancel, color: Colors.red)),
+      ]),
+    ))),
+    const Divider(height: 32),
+    Text('Commission Remittance Review', style: Theme.of(context).textTheme.titleLarge),
+    ...remittances.map((m) => Card(child: ListTile(
+      title: Text('${m['rider_name'] ?? 'Rider'} · ৳${m['amount']}'),
+      subtitle: Text('${m['payment_method']} · ${m['payment_status']}\nRef: ${m['transaction_reference'] ?? '—'}'),
+      isThreeLine: true,
+      trailing: m['payment_status'] == 'pending' ? Wrap(children: [
+        IconButton(onPressed: loading ? null : () => reviewRemittance(m['remittance_id'].toString(), 'paid'), icon: const Icon(Icons.check, color: Colors.green)),
+        IconButton(onPressed: loading ? null : () => reviewRemittance(m['remittance_id'].toString(), 'rejected'), icon: const Icon(Icons.close, color: Colors.red)),
+      ]) : Text(m['payment_status'].toString()),
+    ))),
+    const Divider(height: 32),
+    Text('Customer / User Management', style: Theme.of(context).textTheme.titleLarge),
+    TextField(controller: adminSearch, decoration: const InputDecoration(labelText: 'নাম বা ফোন দিয়ে খুঁজুন', border: OutlineInputBorder()), onSubmitted: (_) => loadManagement()),
+    const SizedBox(height: 8),
+    DropdownButtonFormField<String>(
+      value: userRoleFilter,
+      decoration: const InputDecoration(labelText: 'Role Filter', border: OutlineInputBorder()),
+      items: const [
+        DropdownMenuItem(value: 'all', child: Text('সব User')),
+        DropdownMenuItem(value: 'customer', child: Text('Customer')),
+        DropdownMenuItem(value: 'rider', child: Text('Rider')),
+        DropdownMenuItem(value: 'admin', child: Text('Admin')),
+      ],
+      onChanged: (v) { if (v != null) { userRoleFilter = v; loadManagement(); } },
+    ),
+    OutlinedButton.icon(onPressed: managementLoading ? null : loadManagement, icon: const Icon(Icons.search), label: const Text('User খুঁজুন')),
+    ...adminUsers.map((u) => Card(child: ListTile(
+      leading: const Icon(Icons.person_outline),
+      title: Text(u['full_name']?.toString() ?? 'নাম নেই'),
+      subtitle: Text('${u['phone'] ?? 'ফোন নেই'} · ${u['user_role']}'),
+    ))),
+    const Text('নোট: Admin actions backend-এর admin-only RPC দিয়ে যাচাই হয়; user list view-only।'),
   ]);
 }
