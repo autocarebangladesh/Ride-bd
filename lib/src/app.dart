@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'home_screen.dart';
+import 'role_aware_home.dart';
 
 class RideBdApp extends StatelessWidget {
   const RideBdApp({super.key, this.configurationMissing = false});
@@ -36,7 +36,7 @@ class _SessionRouter extends StatelessWidget {
     stream: Supabase.instance.client.auth.onAuthStateChange,
     builder: (context, snapshot) {
       if (Supabase.instance.client.auth.currentSession == null) return const _LoginScreen();
-      return const RideHomeScreen();
+      return const RoleAwareHomeScreen();
     },
   );
 }
