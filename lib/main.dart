@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import 'src/app.dart';
 import 'src/firebase_push_service.dart';
@@ -29,6 +30,10 @@ Future<void> main() async {
     url: 'https://$expectedSupabaseHost',
     anonKey: supabaseAnonKey,
   );
+
+  if (const String.fromEnvironment('RIDE_BD_APP_ROLE', defaultValue: 'customer') == 'customer') {
+    try { await MobileAds.instance.initialize(); } catch (_) {}
+  }
 
   try {
     await Firebase.initializeApp();
