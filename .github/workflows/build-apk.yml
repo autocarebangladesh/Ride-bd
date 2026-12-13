@@ -168,7 +168,7 @@ jobs:
             success=false
             for attempt in 1 2 3 4 5; do
               echo "Building $role APK, attempt $attempt of 5"
-              if flutter build apk --debug --flavor "$role" \
+              if flutter build apk --debug --split-per-abi --flavor "$role" \
                 --dart-define=RIDE_BD_APP_ROLE="$role" \
                 --dart-define=SUPABASE_URL="https://xjcinxqubjpgbncwalrc.supabase.co" \
                 --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"; then
@@ -237,7 +237,7 @@ jobs:
             else
               cp firebase/google-services.json android/app/google-services.json
             fi
-            flutter build apk --release --flavor "$role" \
+            flutter build apk --release --split-per-abi --flavor "$role" \
               --dart-define=RIDE_BD_APP_ROLE="$role" \
               --dart-define=SUPABASE_URL="https://xjcinxqubjpgbncwalrc.supabase.co" \
               --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
@@ -246,6 +246,11 @@ jobs:
               --dart-define=SUPABASE_URL="https://xjcinxqubjpgbncwalrc.supabase.co" \
               --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
           done
+      - name: Report APK and App Bundle sizes
+        if: always()
+        run: |
+          echo "Built APK/AAB sizes (smaller per-device APKs are preferred):"
+          find build/app/outputs -type f \\( -name "*.apk" -o -name "*.aab" \\) -printf "%p %k KB\\n" 2>/dev/null | sort || true
       - name: Upload APK and optional AAB artifacts
         uses: actions/upload-artifact@v6
         with:
