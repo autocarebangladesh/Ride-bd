@@ -41,6 +41,29 @@ class RideApi {
     return List<dynamic>.from(data as List);
   }
 
+  static Future<List<dynamic>> customerRideHistory() async =>
+      List<dynamic>.from(await _db.rpc('rbd_customer_ride_history_v1') as List);
+
+  static Future<void> cancelRide(String rideId) async {
+    await _db.rpc('rbd_cancel_ride', params: {'p_ride_id': rideId});
+  }
+
+  static Future<String> sendSos({
+    String? rideId,
+    required double latitude,
+    required double longitude,
+    String? message,
+  }) async {
+    final result = await _db.rpc('rbd_send_sos_v1', params: {
+      'p_ride_id': rideId,
+      'p_latitude': latitude,
+      'p_longitude': longitude,
+      'p_message': message,
+    });
+    return result.toString();
+  }
+
+
   static Future<void> setRiderOnline(bool online) async {
     await _db.rpc('rbd_set_rider_online', params: {'p_online': online});
   }
