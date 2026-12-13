@@ -13,7 +13,7 @@
 
 ## Customer
 
-Booking screen-এ Promo Code (ঐচ্ছিক) লিখে Bike/Car ride বুক করুন। Server code, active date, minimum fare, total-use limit এবং প্রতি Customer-এর limit যাচাই করে discount প্রয়োগ করবে। ভুল/মেয়াদোত্তীর্ণ কোড হলে booking তৈরি হবে না। সফল বুকিংয়ের ক্ষেত্রে মূল ভাড়া, ছাড় এবং Cash payable amount দেখানো হবে।
+Booking screen-এ Promo Code (ঐচ্ছিক) লিখে Bike/Car ride বুক করুন। Server code, active/inactive status, minimum fare, total-use limit এবং প্রতি Customer-এর limit যাচাই করে discount প্রয়োগ করবে। ভুল/মেয়াদোত্তীর্ণ কোড হলে booking তৈরি হবে না। সফল বুকিংয়ের ক্ষেত্রে মূল ভাড়া, ছাড় এবং Cash payable amount দেখানো হবে।
 
 ## হিসাব ও বাতিল
 
