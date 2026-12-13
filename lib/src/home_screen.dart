@@ -55,6 +55,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
   static const LatLng _dhaka = LatLng(23.8103, 90.4125);
   final pickup = TextEditingController();
   final destination = TextEditingController();
+  final promoCodeController = TextEditingController();
   final mapController = MapController();
   LatLng? pickupPoint;
   LatLng? destinationPoint;
@@ -335,6 +336,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
   void dispose() {
     pickup.dispose();
     destination.dispose();
+    promoCodeController.dispose();
     trackingRideId.dispose();
     supportSubject.dispose();
     supportMessage.dispose();
@@ -650,13 +652,16 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
         pickupLng: p.longitude,
         destinationLat: d.latitude,
         destinationLng: d.longitude,
+        promoCode: promoCodeController.text.trim(),
       );
       final id = booking['ride_id'].toString();
       if (mounted) {
         setState(() {
           routeKm = (booking['distance_km'] as num?)?.toDouble() ?? routeKm;
           routeMinutes = (booking['estimated_minutes'] as num?)?.toInt() ?? routeMinutes;
-          result = 'বুকিং তৈরি হয়েছে। Ride ID: $id · দূরত্ব: ${booking['distance_km']} কিমি · আনুমানিক ভাড়া: ৳${booking['estimated_fare']}';
+          final originalFare = (booking['original_fare'] as num?)?.toDouble();
+          final discount = (booking['discount_amount'] as num?)?.toDouble() ?? 0;
+          result = 'বুকিং তৈরি হয়েছে। Ride ID: $id · দূরত্ব: ${booking['distance_km']} কিমি · ${discount > 0 ? 'মূল ভাড়া ৳${originalFare?.toStringAsFixed(0) ?? '—'} · ছাড় ৳${discount.toStringAsFixed(0)} · ' : ''}Cash ভাড়া: ৳${booking['estimated_fare']}';
           trackingRideId.text = id;
           trackedRide = null;
           riderPoint = null;
@@ -1347,6 +1352,19 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
             ),
           ),
         )),
+        TextField(
+          controller: promoCodeController,
+          textCapitalization: TextCapitalization.characters,
+          maxLength: 32,
+          decoration: const InputDecoration(
+            labelText: 'Promo Code (ঐচ্ছিক)',
+            hintText: 'কোড থাকলে লিখুন',
+            prefixIcon: Icon(Icons.discount_outlined),
+            border: OutlineInputBorder(),
+            counterText: '',
+          ),
+        ),
+        const SizedBox(height: 8),
         const ListTile(
           contentPadding: EdgeInsets.zero,
           leading: Icon(Icons.payments_outlined),
@@ -1758,6 +1776,14 @@ class _AdminPanelState extends State<AdminPanel> {
   dynamic summary;
   List<dynamic> adminRiders = [], adminUsers = [], pendingVehicles = [], remittances = [], sosAlerts = [], pendingPayments = [], adminSupportTickets = [];
   List<dynamic> adminRiderDocuments = [];
+  List<dynamic> adminPromoCodes = [];
+  final promoAdminCode = TextEditingController();
+  final promoAdminValue = TextEditingController();
+  final promoAdminMinimumFare = TextEditingController(text: '0');
+  final promoAdminMaxDiscount = TextEditingController();
+  final promoAdminUsageLimit = TextEditingController();
+  String promoAdminType = 'percent';
+  bool promoAdminActive = true;
   final adminSearch = TextEditingController();
   final commissionPercentController = TextEditingController(text: '10');
   final notificationTitleController = TextEditingController();
@@ -1791,6 +1817,11 @@ class _AdminPanelState extends State<AdminPanel> {
     notificationTitleController.dispose();
     notificationMessageController.dispose();
     notificationUserIdController.dispose();
+    promoAdminCode.dispose();
+    promoAdminValue.dispose();
+    promoAdminMinimumFare.dispose();
+    promoAdminMaxDiscount.dispose();
+    promoAdminUsageLimit.dispose();
     for (final group in fareControllers.values) {
       for (final controller in group.values) { controller.dispose(); }
     }
@@ -1823,6 +1854,7 @@ class _AdminPanelState extends State<AdminPanel> {
         RideApi.adminPendingPayments(),
         Supabase.instance.client.rpc('rbd_admin_support_list_v1'),
         Supabase.instance.client.from('rbd_rider_documents').select('id,rider_user_id,document_type,file_path,approval_status,created_at').order('created_at', ascending: false).limit(100),
+        RideApi.adminPromoCodes(),
       ]);
       if (!mounted) return;
       setState(() {
@@ -1830,6 +1862,7 @@ class _AdminPanelState extends State<AdminPanel> {
         remittances = results[2]; sosAlerts = results[3]; adminUsers = results[4];
         pendingPayments = results[5]; adminSupportTickets = results[6];
         adminRiderDocuments = results[7];
+        adminPromoCodes = results[8];
       });
     } catch (e) {
       if (mounted) setState(() => message = 'Admin Management লোড হয়নি: ' + e.toString());
@@ -1938,6 +1971,42 @@ class _AdminPanelState extends State<AdminPanel> {
       if (mounted) setState(() => message = 'Commission ' + decision + ' হয়েছে।');
     } catch (e) { if (mounted) setState(() => message = e.toString()); }
     finally { if (mounted) setState(() => loading = false); }
+  }
+
+  Future<void> savePromoCode() async {
+    final code = promoAdminCode.text.trim().toUpperCase();
+    final value = double.tryParse(promoAdminValue.text.trim());
+    final minimum = double.tryParse(promoAdminMinimumFare.text.trim()) ?? 0;
+    final maxDiscount = promoAdminMaxDiscount.text.trim().isEmpty
+        ? null : double.tryParse(promoAdminMaxDiscount.text.trim());
+    final usageLimit = promoAdminUsageLimit.text.trim().isEmpty
+        ? null : int.tryParse(promoAdminUsageLimit.text.trim());
+    if (code.length < 3 || value == null || value <= 0 ||
+        (promoAdminType == 'percent' && value > 100) ||
+        minimum < 0 || (promoAdminMaxDiscount.text.trim().isNotEmpty && (maxDiscount == null || maxDiscount < 0)) ||
+        (promoAdminUsageLimit.text.trim().isNotEmpty && (usageLimit == null || usageLimit < 1))) {
+      setState(() => message = 'Promo Code, Discount ও সীমার তথ্য সঠিকভাবে দিন।');
+      return;
+    }
+    setState(() { loading = true; });
+    try {
+      await RideApi.adminUpsertPromoCode(
+        code: code,
+        discountType: promoAdminType,
+        discountValue: value,
+        minimumFare: minimum,
+        maxDiscount: maxDiscount,
+        usageLimit: usageLimit,
+        isActive: promoAdminActive,
+      );
+      promoAdminCode.clear();
+      await loadManagement();
+      if (mounted) setState(() => message = 'Promo Code $code সংরক্ষণ হয়েছে।');
+    } catch (e) {
+      if (mounted) setState(() => message = 'Promo Code সংরক্ষণ হয়নি: $e');
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
   }
 
   Future<void> verifyCustomerPayment(String id, String decision) async {
@@ -2155,6 +2224,54 @@ class _AdminPanelState extends State<AdminPanel> {
         IconButton(onPressed: loading ? null : () => reviewRemittance(m['remittance_id'].toString(), 'paid'), icon: const Icon(Icons.check, color: Colors.green)),
         IconButton(onPressed: loading ? null : () => reviewRemittance(m['remittance_id'].toString(), 'rejected'), icon: const Icon(Icons.close, color: Colors.red)),
       ]) : Text(m['payment_status'].toString()),
+    ))),
+    const Divider(height: 32),
+    Text('Promo Code ও Discount Control', style: Theme.of(context).textTheme.titleLarge),
+    const Text('Fixed অথবা percentage discount তৈরি করুন। একই Code আবার দিলে সেটির সেটিংস আপডেট হবে।'),
+    TextField(
+      controller: promoAdminCode,
+      textCapitalization: TextCapitalization.characters,
+      maxLength: 32,
+      decoration: const InputDecoration(labelText: 'Promo Code', border: OutlineInputBorder(), counterText: ''),
+    ),
+    const SizedBox(height: 8),
+    DropdownButtonFormField<String>(
+      value: promoAdminType,
+      decoration: const InputDecoration(labelText: 'Discount Type', border: OutlineInputBorder()),
+      items: const [
+        DropdownMenuItem(value: 'percent', child: Text('Percentage (%)')),
+        DropdownMenuItem(value: 'fixed', child: Text('Fixed Amount (৳)')),
+      ],
+      onChanged: loading ? null : (v) { if (v != null) setState(() => promoAdminType = v); },
+    ),
+    const SizedBox(height: 8),
+    TextField(controller: promoAdminValue, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      decoration: InputDecoration(labelText: promoAdminType == 'percent' ? 'Discount Percentage' : 'Discount Amount (৳)', border: const OutlineInputBorder())),
+    const SizedBox(height: 8),
+    TextField(controller: promoAdminMinimumFare, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      decoration: const InputDecoration(labelText: 'Minimum Fare (৳)', border: OutlineInputBorder())),
+    const SizedBox(height: 8),
+    TextField(controller: promoAdminMaxDiscount, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      decoration: const InputDecoration(labelText: 'Maximum Discount (৳) · ঐচ্ছিক', border: OutlineInputBorder())),
+    const SizedBox(height: 8),
+    TextField(controller: promoAdminUsageLimit, keyboardType: TextInputType.number,
+      decoration: const InputDecoration(labelText: 'Total Use Limit · খালি রাখলে সীমাহীন', border: OutlineInputBorder())),
+    SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      title: const Text('Promo Active'),
+      value: promoAdminActive,
+      onChanged: loading ? null : (v) => setState(() => promoAdminActive = v),
+    ),
+    FilledButton.icon(
+      onPressed: loading ? null : savePromoCode,
+      icon: const Icon(Icons.discount),
+      label: const Text('Promo Code সংরক্ষণ'),
+    ),
+    Text('মোট Promo Code: ${adminPromoCodes.length}'),
+    ...adminPromoCodes.map((promo) => Card(child: ListTile(
+      title: Text('${promo['code']} · ${promo['is_active'] == true ? 'Active' : 'Inactive'}'),
+      subtitle: Text('${promo['discount_type'] == 'percent' ? '${promo['discount_value']}%' : '৳${promo['discount_value']}'} ছাড় · ব্যবহার ${promo['total_uses']}/${promo['usage_limit'] ?? 'সীমাহীন'} · সর্বনিম্ন ভাড়া ৳${promo['minimum_fare']}'),
+      trailing: Icon(promo['is_active'] == true ? Icons.check_circle : Icons.pause_circle, color: promo['is_active'] == true ? Colors.green : Colors.grey),
     ))),
     const Divider(height: 32),
     Text('Customer Cash Payment Verification', style: Theme.of(context).textTheme.titleLarge),
