@@ -45,7 +45,7 @@ Deno.serve(async (req: Request) => {
     const destinationLng = Number(body.destination_lng);
     const promoCode = String(body.promo_code ?? "").trim().toUpperCase().slice(0, 32);
 
-    if (!["bike", "car"].includes(vehicleType)) return json({ error: "Invalid vehicle type" }, 400);
+    if (!["bike", "car", "cng"].includes(vehicleType)) return json({ error: "Invalid vehicle type" }, 400);
     if (!pickup || !destination || pickup.length > 500 || destination.length > 500) {
       return json({ error: "Pickup and destination are required (maximum 500 characters)" }, 400);
     }
