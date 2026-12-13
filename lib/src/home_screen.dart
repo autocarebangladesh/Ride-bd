@@ -709,7 +709,27 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
       setState(() => result = 'নাম ও ফোন নম্বর পূরণ করুন।');
       return;
     }
-    if (!RegExp(r'^(?:\\+?88)?01[3-9]\\d{8}
+    final validPhone = (phone.length == 11 && phone.startsWith('01')) ||
+        (phone.length == 14 && phone.startsWith('+8801')) ||
+        (phone.length == 13 && phone.startsWith('8801'));
+    if (!validPhone) {
+      setState(() => result = 'বাংলাদেশের সঠিক মোবাইল নম্বর লিখুন।');
+      return;
+    }
+    setState(() => savingProfile = true);
+    try {
+      await Supabase.instance.client.from('rbd_profiles').update({
+        'full_name': name,
+        'phone': phone,
+      }).eq('id', userId);
+      if (mounted) setState(() => result = 'আপনার Profile আপডেট হয়েছে।');
+    } catch (e) {
+      if (mounted) setState(() => result = 'Profile আপডেট হয়নি: $e');
+    } finally {
+      if (mounted) setState(() => savingProfile = false);
+    }
+  }
+
     if (!mounted) return;
     setState(() => loadingSupport = true);
     try {
