@@ -69,11 +69,11 @@ class _RoleAwareHomeScreenState extends State<RoleAwareHomeScreen> {
 
     final tabs = <Widget>[const CustomerBookingPanel()];
     final destinations = <NavigationDestination>[
-      const NavigationDestination(icon: Icon(Icons.directions_car), label: 'Customer'),
+      const NavigationDestination(icon: Icon(Icons.directions_car), label: 'সম্মানিত যাত্রী'),
     ];
     if (canRide) {
       tabs.add(const RiderPanel());
-      destinations.add(const NavigationDestination(icon: Icon(Icons.two_wheeler), label: 'Rider'));
+      destinations.add(const NavigationDestination(icon: Icon(Icons.two_wheeler), label: 'সম্মানিত ড্রাইভার'));
     }
     if (canAdmin) {
       tabs.add(const AdminPanel());
