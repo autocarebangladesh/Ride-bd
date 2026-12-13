@@ -203,10 +203,8 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     final p = pickupPoint;
     final d = destinationPoint;
     final fare = fareSettings[vehicle];
-    if (p == null || d == null || fare == null) return null;
-    final distanceKm = routeKm ?? (Geolocator.distanceBetween(
-      p.latitude, p.longitude, d.latitude, d.longitude,
-    ) / 1000);
+    if (p == null || d == null || fare == null || routeKm == null || routeMinutes == null) return null;
+    final distanceKm = routeKm!;
     final base = (fare['base_fare'] as num).toDouble();
     final perKm = (fare['per_km'] as num).toDouble();
     final perMinute = (fare['per_minute'] as num).toDouble();
