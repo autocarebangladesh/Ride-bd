@@ -49,6 +49,7 @@ class RideApi {
 
   static Future<void> cancelRide(String rideId) async {
     await _db.rpc('rbd_cancel_ride', params: {'p_ride_id': rideId});
+    await _notifyRideEvent(rideId, 'cancelled');
   }
 
   static Future<String> sendSos({
@@ -73,6 +74,7 @@ class RideApi {
 
   static Future<void> acceptRide(String rideId) async {
     await _db.rpc('rbd_accept_ride', params: {'p_ride_id': rideId});
+    await _notifyRideEvent(rideId, 'accepted');
   }
 
   static Future<void> updateRideStatus(String rideId, String status) async {
@@ -80,6 +82,19 @@ class RideApi {
       'p_ride_id': rideId,
       'p_new_status': status,
     });
+    await _notifyRideEvent(rideId, status);
+  }
+
+  static Future<void> _notifyRideEvent(String rideId, String event) async {
+    // Push delivery is best-effort; a notification outage must not undo a ride action.
+    try {
+      await _db.functions.invoke('notify-ride-event', body: {
+        'ride_id': rideId,
+        'event': event,
+      });
+    } catch (_) {
+      // The in-app ride state remains authoritative.
+    }
   }
 
   static Future<dynamic> commissionSummary() =>
