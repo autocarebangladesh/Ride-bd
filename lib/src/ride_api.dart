@@ -27,6 +27,20 @@ class RideApi {
     return result.toString();
   }
 
+  static Future<void> updateRiderLocation(double lat, double lng) async {
+    await _db.rpc('rbd_update_rider_location', params: {'p_lat': lat, 'p_lng': lng});
+  }
+
+  static Future<List<dynamic>> availableRides() async {
+    final data = await _db.rpc('rbd_rider_available_rides');
+    return List<dynamic>.from(data as List);
+  }
+
+  static Future<List<dynamic>> trackRide(String rideId) async {
+    final data = await _db.rpc('rbd_customer_track_ride', params: {'p_ride_id': rideId});
+    return List<dynamic>.from(data as List);
+  }
+
   static Future<void> setRiderOnline(bool online) async {
     await _db.rpc('rbd_set_rider_online', params: {'p_online': online});
   }
