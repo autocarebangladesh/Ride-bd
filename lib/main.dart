@@ -31,7 +31,8 @@ Future<void> main() async {
     anonKey: supabaseAnonKey,
   );
 
-  if (const String.fromEnvironment('RIDE_BD_APP_ROLE', defaultValue: 'customer') == 'customer') {
+  if (['customer', 'driver'].contains(
+      const String.fromEnvironment('RIDE_BD_APP_ROLE', defaultValue: 'customer'))) {
     try { await MobileAds.instance.initialize(); } catch (_) {}
   }
 
