@@ -1,0 +1,134 @@
+name: Build Ride BD Signed Release AAB
+
+on:
+  workflow_dispatch:
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v5
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.29.3'
+      - name: Generate Android platform project
+        run: flutter create --platforms=android --project-name ride_bd --org com.ridebd .
+      - name: Configure Android flavors and Firebase
+        run: |
+          set -e
+          mkdir -p android/app
+          cp firebase/google-services.json android/app/google-services.json
+          if [ -f firebase/google-services-driver.json ]; then
+            echo "DRIVER_FIREBASE_CONFIG=true" >> "$GITHUB_ENV"
+          else
+            echo "DRIVER_FIREBASE_CONFIG=false" >> "$GITHUB_ENV"
+            echo "Driver AAB will be skipped until its Firebase config is uploaded."
+          fi
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          settings = Path("android/settings.gradle.kts")
+          text = settings.read_text()
+          if "com.google.gms.google-services" not in text:
+              text, count = re.subn(r"plugins\\s*\\{", 'plugins {\\n    id("com.google.gms.google-services") version "4.4.2" apply false', text, count=1)
+              if count != 1: raise SystemExit("Google Services settings plugin setup failed")
+              settings.write_text(text)
+          app = Path("android/app/build.gradle.kts")
+          text = app.read_text()
+          if "com.google.gms.google-services" not in text:
+              text, count = re.subn(r"plugins\\s*\\{", 'plugins {\\n    id("com.google.gms.google-services")', text, count=1)
+              if count != 1: raise SystemExit("Google Services app plugin setup failed")
+          if "dimension = \\"rideRole\\"" not in text:
+              flavors = '''
+              flavorDimensions += "rideRole"
+              productFlavors {
+                  create("customer") {
+                      dimension = "rideRole"
+                      applicationId = "com.ridebd.ride_bd"
+                      resValue("string", "app_name", "Ride BD – সম্মানিত যাত্রী")
+                  }
+                  create("driver") {
+                      dimension = "rideRole"
+                      applicationId = "com.ridebd.driver"
+                      resValue("string", "app_name", "Ride BD সম্মানিত ড্রাইভার")
+                  }
+              }
+              '''
+              text = text.replace("    buildTypes {", flavors + "\\n    buildTypes {", 1)
+          app.write_text(text)
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          m = manifest.read_text().replace('android:label="ride_bd"', 'android:label="@string/app_name"')
+          manifest.write_text(m)
+          PY
+      - name: Verify release signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          set -e
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "::error::Missing ANDROID_KEYSTORE_BASE64 GitHub Secret"; exit 1; }
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "::error::Missing ANDROID_KEYSTORE_PASSWORD GitHub Secret"; exit 1; }
+          test -n "$ANDROID_KEY_ALIAS" || { echo "::error::Missing ANDROID_KEY_ALIAS GitHub Secret"; exit 1; }
+          test -n "$ANDROID_KEY_PASSWORD" || { echo "::error::Missing ANDROID_KEY_PASSWORD GitHub Secret"; exit 1; }
+          test -n "$SUPABASE_ANON_KEY" || { echo "::error::Missing SUPABASE_ANON_KEY GitHub Secret"; exit 1; }
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/ride-bd-release.jks
+          test -s android/app/ride-bd-release.jks
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle.kts")
+          s = p.read_text()
+          signing = '''
+              signingConfigs {
+                  create("rideBdRelease") {
+                      storeFile = file("ride-bd-release.jks")
+                      storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+          '''
+          s = s.replace("    buildTypes {", signing + "\\n    buildTypes {", 1)
+          s = s.replace('''    buildTypes {
+        release {''', '''    buildTypes {
+        release {
+            signingConfig = signingConfigs.getByName("rideBdRelease")''', 1)
+          p.write_text(s)
+          PY
+      - name: Build signed Customer and optional Driver AAB
+        env:
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          set -e
+          for role in customer driver; do
+            if [ "$role" = "driver" ]; then
+              if [ "$DRIVER_FIREBASE_CONFIG" != "true" ]; then
+                echo "Skipping Driver AAB: firebase/google-services-driver.json is missing."
+                continue
+              fi
+              cp firebase/google-services-driver.json android/app/google-services.json
+            else
+              cp firebase/google-services.json android/app/google-services.json
+            fi
+            flutter build appbundle --release --flavor "$role" \\
+              --dart-define=RIDE_BD_APP_ROLE="$role" \\
+              --dart-define=SUPABASE_URL="https://xjcinxqubjpgbncwalrc.supabase.co" \\
+              --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+          done
+      - name: Upload signed AAB files
+        uses: actions/upload-artifact@v6
+        with:
+          name: ride-bd-signed-release-aab
+          path: build/app/outputs/bundle/*Release/*.aab
+          if-no-files-found: error
+          retention-days: 30
