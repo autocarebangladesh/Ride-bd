@@ -1027,8 +1027,32 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
   }
 
   Future<void> saveCustomerSafetySettings() async {
-    final phone = trustedContactPhone.text.trim().replaceAll(RegExp(r'[^0-9+]'), '');
-    if (phone.isNotEmpty && !RegExp(r'^(\\+?8801[3-9]\\d{8}|01[3-9]\\d{8})
+    final phone = trustedContactPhone.text.trim();
+    final digits = phone.replaceAll(RegExp(r'[^0-9]'), '');
+    final validPhone = phone.isEmpty ||
+        (digits.length == 11 && digits.startsWith('01') && digits[2] != '0' && digits[2] != '1' && digits[2] != '2') ||
+        (digits.length == 13 && digits.startsWith('8801'));
+    if (!validPhone) {
+      setState(() => result = 'Trusted Contact-এর সঠিক বাংলাদেশি মোবাইল নম্বর লিখুন।');
+      return;
+    }
+    setState(() => savingSafetySettings = true);
+    try {
+      final auth = Supabase.instance.client.auth;
+      final metadata = Map<String, dynamic>.from(auth.currentUser?.userMetadata ?? {});
+      metadata['data_saver_mode'] = dataSaverMode;
+      metadata['trusted_contact_name'] = trustedContactName.text.trim();
+      metadata['trusted_contact_phone'] = phone;
+      await auth.updateUser(UserAttributes(data: metadata));
+      if (mounted) setState(() => result = 'Data Saver ও Trusted Contact সেটিংস সংরক্ষণ হয়েছে।');
+    } catch (e) {
+      if (mounted) setState(() => result = 'সেটিংস সংরক্ষণ হয়নি: $e');
+    } finally {
+      if (mounted) setState(() => savingSafetySettings = false);
+    }
+  }
+
+  Future<void> sendEmergencySos() async {
     setState(() => loading = true);
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
@@ -1054,11 +1078,15 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
       final contact = trustedContactPhone.text.trim();
       var message = 'SOS Alert Admin-এর কাছে পাঠানো হয়েছে। Alert ID: $alertId';
       if (contact.isNotEmpty) {
-        final body = 'জরুরি বার্তা: আমি Ride BD-তে SOS পাঠিয়েছি। আমার অবস্থান: https://maps.google.com/?q=${position.latitude},${position.longitude}${id.isEmpty ? '' : '\\nRide ID: $id'}';
+        final body = 'জরুরি বার্তা: আমি Ride BD-তে SOS পাঠিয়েছি। আমার অবস্থান: https://maps.google.com/?q=${position.latitude},${position.longitude}${id.isEmpty ? '' : String.fromCharCode(10) + 'Ride ID: ' + id}';
         final smsUri = Uri(scheme: 'sms', path: contact, queryParameters: {'body': body});
         final opened = await launchUrl(smsUri, mode: LaunchMode.externalApplication);
-        message += opened ? ' Trusted Contact-এর SMS পাঠানোর স্ক্রিন খোলা হয়েছে—Send চাপুন।' : ' Trusted Contact-কে SMS স্ক্রিন খোলা যায়নি।';
-      } else { message += ' Profile-এ Trusted Contact যোগ করলে তাকেও SMS পাঠানোর অপশন পাবেন।'; }
+        message += opened
+            ? ' Trusted Contact-এর SMS পাঠানোর স্ক্রিন খোলা হয়েছে—Send চাপুন।'
+            : ' Trusted Contact-কে SMS স্ক্রিন খোলা যায়নি।';
+      } else {
+        message += ' Profile-এ Trusted Contact যোগ করলে তাকেও SMS পাঠানোর অপশন পাবেন।';
+      }
       if (mounted) setState(() => result = message);
     } catch (e) {
       if (mounted) setState(() => result = 'SOS পাঠানো যায়নি: $e');
