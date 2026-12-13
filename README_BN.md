@@ -24,7 +24,7 @@ Web app: https://autocarebangladesh.github.io/Ride-bd/
 ## Build অবস্থা (১৩-১২-২০২৬-এ সর্বশেষ যাচাই)
 - Web Build: সফল
 - GitHub Pages deploy: সফল
-- Android debug APK: Build workflow তখনও চলমান; সফল artifact পাওয়া না পর্যন্ত APK প্রস্তুত বলা যাবে না।
+- Android debug APK Build: সফল (commit 7976423bc83cdbbfa2c7f97cd11b1a946ecea776); GitHub Actions artifact ২০-১২-২০২৬ পর্যন্ত পাওয়া যাবে। এটি testing APK, signed Play Store release নয়।
 
 ## নিরাপত্তা ও ডেটাবেস যাচাই
 - Default commission ১০% setting ডেটাবেসে বসানো ও যাচাই করা হয়েছে।
