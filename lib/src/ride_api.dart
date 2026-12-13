@@ -11,6 +11,7 @@ class RideApi {
     required double pickupLng,
     required double destinationLat,
     required double destinationLng,
+    double estimatedMinutes = 0,
   }) async {
     final result = await _db.rpc('rbd_create_ride', params: {
       'p_vehicle_type': vehicleType,
@@ -21,6 +22,7 @@ class RideApi {
       'p_destination_lat': destinationLat,
       'p_destination_lng': destinationLng,
       'p_payment_method': 'cash',
+      'p_estimated_minutes': estimatedMinutes,
     });
     return result.toString();
   }
