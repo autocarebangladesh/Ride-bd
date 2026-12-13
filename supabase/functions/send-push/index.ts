@@ -83,7 +83,8 @@ Deno.serve(async (req: Request) => {
     try {
       sa = JSON.parse(serviceAccountRaw.trim());
     } catch {
-      const isUrl = /^https?:\\/\\//i.test(serviceAccountRaw.trim());
+      const rawSecret = serviceAccountRaw.trim();
+      const isUrl = rawSecret.startsWith("https://") || rawSecret.startsWith("http://");
       console.error("FIREBASE_SERVICE_ACCOUNT_JSON is not valid JSON");
       return json({
         error: isUrl
