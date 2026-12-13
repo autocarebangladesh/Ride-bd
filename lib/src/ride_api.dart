@@ -125,6 +125,17 @@ class RideApi {
     });
   }
 
+  static Future<List<dynamic>> adminPendingPayments() async =>
+      List<dynamic>.from(await _db.rpc('rbd_admin_pending_payments_v1') as List);
+
+  static Future<void> adminVerifyPayment(String id, String decision, {String? reference}) async {
+    await _db.rpc('rbd_admin_verify_payment', params: {
+      'p_payment_id': id,
+      'p_decision': decision,
+      'p_transaction_reference': reference,
+    });
+  }
+
   static Future<void> adminSetCommission(double percent) async {
     await _db.rpc('rbd_admin_set_commission', params: {'p_percent': percent});
   }
