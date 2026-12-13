@@ -272,9 +272,9 @@ class _LoginScreenState extends State<_LoginScreen> {
         ]),
       ),
       const SizedBox(height: 24),
-      Text(signup ? 'নতুন Customer অ্যাকাউন্ট' : 'স্বাগতম!', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: const Color(0xFF123B32))),
+      Text(signup ? (rideBdAppRole == 'driver' ? 'নতুন Driver অ্যাকাউন্ট' : 'নতুন Customer অ্যাকাউন্ট') : 'স্বাগতম!', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: const Color(0xFF123B32))),
       const SizedBox(height: 8),
-      Text(signup ? 'আপনার তথ্য দিয়ে Ride BD-তে যোগ দিন' : 'লগইন করে আপনার পরবর্তী যাত্রা শুরু করুন', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF687A74))),
+      Text(signup ? (rideBdAppRole == 'driver' ? 'আপনার তথ্য দিয়ে Driver হিসেবে Ride BD-তে যোগ দিন' : 'আপনার তথ্য দিয়ে Ride BD-তে যোগ দিন') : 'লগইন করে আপনার পরবর্তী যাত্রা শুরু করুন', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF687A74))),
       const SizedBox(height: 20),
       if (signup) ...[
         TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: decoration('আপনার পুরো নাম')),
