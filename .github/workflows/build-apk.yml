@@ -51,7 +51,7 @@ jobs:
           if app_gradle.exists():
               text = app_gradle.read_text()
               if 'ndkVersion = "27.0.12077973"' not in text:
-                  text = text.replace("android {", 'android {\\n    ndkVersion = "27.0.12077973"', 1)
+                  text = text.replace("android {", 'android {\n    ndkVersion = "27.0.12077973"', 1)
               if "com.google.gms.google-services" not in text:
                   text, count = re.subn(r"plugins\s*\{", 'plugins {\n    id("com.google.gms.google-services")', text, count=1)
                   if count != 1:
@@ -201,7 +201,7 @@ jobs:
                   }
               }
               '''
-              s = s.replace("    buildTypes {", signing + "\\n    buildTypes {", 1)
+              s = s.replace("    buildTypes {", signing + "\n    buildTypes {", 1)
           s = s.replace('''    buildTypes {
         release {''', '''    buildTypes {
         release {
