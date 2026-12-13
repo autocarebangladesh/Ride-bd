@@ -121,8 +121,10 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
   bool sendingSupport = false;
   final profileName = TextEditingController();
   final profilePhone = TextEditingController();
+  String? avatarUrl;
   bool loadingProfile = false;
   bool savingProfile = false;
+  bool uploadingAvatar = false;
   List<dynamic> savedPlaces = [];
   bool loadingSavedPlaces = false;
   bool savingSavedPlace = false;
@@ -826,15 +828,64 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
       final userId = Supabase.instance.client.auth.currentUser?.id;
       if (userId == null) return;
       final row = await Supabase.instance.client.from('rbd_profiles')
-          .select('full_name, phone').eq('id', userId).maybeSingle();
+          .select('full_name, phone, avatar_path').eq('id', userId).maybeSingle();
       if (row != null && mounted) {
         profileName.text = row['full_name']?.toString() ?? '';
         profilePhone.text = row['phone']?.toString() ?? '';
+        final path = row['avatar_path']?.toString();
+        if (path != null && path.isNotEmpty) {
+          final signed = await Supabase.instance.client.storage
+              .from('rbd-profile-photos').createSignedUrl(path, 3600);
+          if (mounted) setState(() => avatarUrl = signed);
+        }
       }
     } catch (e) {
       if (mounted) setState(() => result = 'Profile লোড হয়নি: $e');
     } finally {
       if (mounted) setState(() => loadingProfile = false);
+    }
+  }
+
+  Future<void> pickCustomerAvatar() async {
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (userId == null) return;
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 82,
+        maxWidth: 1200,
+      );
+      if (picked == null) return;
+      final extension = picked.name.split('.').last.toLowerCase();
+      final mime = switch (extension) {
+        'jpg' || 'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        _ => '',
+      };
+      if (mime.isEmpty) {
+        setState(() => result = 'JPG, PNG অথবা WEBP ছবি নির্বাচন করুন।');
+        return;
+      }
+      setState(() => uploadingAvatar = true);
+      final path = '$userId/avatar.$extension';
+      await Supabase.instance.client.storage.from('rbd-profile-photos').uploadBinary(
+        path,
+        await picked.readAsBytes(),
+        fileOptions: FileOptions(contentType: mime, upsert: true),
+      );
+      await Supabase.instance.client.from('rbd_profiles')
+          .update({'avatar_path': path}).eq('id', userId);
+      final signed = await Supabase.instance.client.storage
+          .from('rbd-profile-photos').createSignedUrl(path, 3600);
+      if (mounted) setState(() {
+        avatarUrl = signed;
+        result = 'প্রোফাইল ছবি আপলোড হয়েছে।';
+      });
+    } catch (e) {
+      if (mounted) setState(() => result = 'প্রোফাইল ছবি আপলোড হয়নি: $e');
+    } finally {
+      if (mounted) setState(() => uploadingAvatar = false);
     }
   }
 
@@ -1053,8 +1104,32 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('আমার Profile', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
-                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 32,
+                      backgroundColor: const Color(0xFFE3F2EC),
+                      backgroundImage: avatarUrl == null ? null : NetworkImage(avatarUrl!),
+                      child: avatarUrl == null ? const Icon(Icons.person, size: 34, color: Color(0xFF087F5B)) : null,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('আমার Profile', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                          const SizedBox(height: 5),
+                          OutlinedButton.icon(
+                            onPressed: uploadingAvatar ? null : pickCustomerAvatar,
+                            icon: const Icon(Icons.photo_camera_outlined),
+                            label: Text(uploadingAvatar ? 'ছবি আপলোড হচ্ছে...' : 'প্রোফাইল ছবি দিন'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
                 TextField(
                   controller: profileName,
                   maxLength: 80,
