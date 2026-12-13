@@ -198,6 +198,35 @@ class RideApi {
     return result.toString();
   }
 
+  static Future<List<dynamic>> mySavedPlaces() async =>
+      List<dynamic>.from(await _db.from('rbd_saved_places')
+          .select('id,label,address,latitude,longitude,created_at')
+          .order('created_at', ascending: false).limit(20));
+
+  static Future<void> savePlace({
+    required String label,
+    required String address,
+    required double latitude,
+    required double longitude,
+  }) async {
+    final user = _db.auth.currentUser;
+    if (user == null) throw Exception('Login required');
+    await _db.from('rbd_saved_places').insert({
+      'user_id': user.id,
+      'label': label.trim(),
+      'address': address.trim(),
+      'latitude': latitude,
+      'longitude': longitude,
+    });
+  }
+
+  static Future<void> deleteSavedPlace(String id) async {
+    final user = _db.auth.currentUser;
+    if (user == null) throw Exception('Login required');
+    await _db.from('rbd_saved_places').delete()
+        .eq('id', id).eq('user_id', user.id);
+  }
+
   static Future<dynamic> adminSummary() =>
       _db.rpc('rbd_admin_dashboard_summary');
 
