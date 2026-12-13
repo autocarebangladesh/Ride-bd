@@ -2268,7 +2268,7 @@ class _RiderPanelState extends State<RiderPanel> {
         ),
         title: const Text('আপনার চলমান Ride', style: TextStyle(fontWeight: FontWeight.w800)),
         subtitle: Text(
-          '${ride['pickup_address']} → ${ride['destination_address']}\\nStatus: ${ride['ride_status']}',
+          '${ride['pickup_address']} → ${ride['destination_address']}\nStatus: ${ride['ride_status']}',
           maxLines: 3,
           overflow: TextOverflow.ellipsis,
         ),
