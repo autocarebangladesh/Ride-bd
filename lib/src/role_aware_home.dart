@@ -466,6 +466,7 @@ class _RiderApplicationScreenState extends State<_RiderApplicationScreen> {
         SegmentedButton<String>(
           segments: const [
             ButtonSegment(value: 'bike', label: Text('Bike'), icon: Icon(Icons.two_wheeler)),
+            ButtonSegment(value: 'cng', label: Text('CNG Auto'), icon: Icon(Icons.electric_rickshaw)),
             ButtonSegment(value: 'car', label: Text('Car'), icon: Icon(Icons.directions_car)),
           ],
           selected: {vehicleType},
