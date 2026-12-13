@@ -90,16 +90,40 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
   }
 
   Future<void> book() async {
+    if (pickup.text.trim().isEmpty || destination.text.trim().isEmpty) {
+      setState(() => result = 'Pickup এবং Destination ঠিকানা লিখুন।');
+      return;
+    }
+
+    double? coordinate(TextEditingController controller, String label,
+        double minimum, double maximum) {
+      final value = double.tryParse(controller.text.trim());
+      if (value == null || value < minimum || value > maximum) {
+        setState(() => result = '$label সঠিকভাবে লিখুন।');
+        return null;
+      }
+      return value;
+    }
+
+    final pickupLatitude = coordinate(pLat, 'Pickup Latitude', -90, 90);
+    if (pickupLatitude == null) return;
+    final pickupLongitude = coordinate(pLng, 'Pickup Longitude', -180, 180);
+    if (pickupLongitude == null) return;
+    final destinationLatitude = coordinate(dLat, 'Destination Latitude', -90, 90);
+    if (destinationLatitude == null) return;
+    final destinationLongitude = coordinate(dLng, 'Destination Longitude', -180, 180);
+    if (destinationLongitude == null) return;
+
     setState(() { loading = true; result = ''; });
     try {
       final id = await RideApi.createRide(
         vehicleType: vehicle,
         pickup: pickup.text.trim(),
         destination: destination.text.trim(),
-        pickupLat: double.parse(pLat.text.trim()),
-        pickupLng: double.parse(pLng.text.trim()),
-        destinationLat: double.parse(dLat.text.trim()),
-        destinationLng: double.parse(dLng.text.trim()),
+        pickupLat: pickupLatitude,
+        pickupLng: pickupLongitude,
+        destinationLat: destinationLatitude,
+        destinationLng: destinationLongitude,
       );
       if (mounted) setState(() => result = 'বুকিং অনুরোধ তৈরি হয়েছে। Ride ID: $id');
     } catch (e) {
