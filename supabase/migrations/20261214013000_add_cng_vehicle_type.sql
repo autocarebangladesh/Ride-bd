@@ -40,3 +40,20 @@ BEGIN
     EXECUTE d;
   END LOOP;
 END $$;
+
+-- Include CNG in Admin fare updates and public fare lookup.
+DO $$
+DECLARE r record; d text;
+BEGIN
+  FOR r IN
+    SELECT p.oid
+    FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='public' AND p.proname IN ('rbd_admin_update_fare_v2','rbd_get_public_fares')
+  LOOP
+    d := pg_get_functiondef(r.oid);
+    d := replace(d, $old$p_vehicle_type NOT IN ('bike', 'car')$old$, $new$p_vehicle_type NOT IN ('bike', 'car', 'cng')$new$);
+    d := replace(d, $old$'Vehicle type must be bike or car'$old$, $new$'Vehicle type must be bike, car or cng'$new$);
+    d := replace(d, $old$f.vehicle_type in ('bike','car')$old$, $new$f.vehicle_type in ('bike','car','cng')$new$);
+    EXECUTE d;
+  END LOOP;
+END $$;
