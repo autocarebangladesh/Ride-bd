@@ -144,6 +144,26 @@ class RideApi {
     });
     return (result as num).toInt();
   }
+  
+  static Future<List<dynamic>> myNotifications() async {
+    final userId = _db.auth.currentUser?.id;
+    if (userId == null) throw Exception('Login required');
+    final rows = await _db.from('rbd_notifications')
+        .select('id,title,message,is_read,created_at')
+        .eq('user_id', userId)
+        .order('created_at', ascending: false)
+        .limit(50);
+    return List<dynamic>.from(rows);
+  }
+
+  static Future<void> markNotificationRead(String id) async {
+    final userId = _db.auth.currentUser?.id;
+    if (userId == null) throw Exception('Login required');
+    await _db.from('rbd_notifications')
+        .update({'is_read': true})
+        .eq('id', id)
+        .eq('user_id', userId);
+  }
 
   static Future<String> adminSendNotification(String userId, String title, String message) async {
     final result = await _db.rpc('rbd_admin_send_notification', params: {
