@@ -2308,7 +2308,7 @@ class _AdminPanelState extends State<AdminPanel> {
   String message = '';
   bool loading = false;
   final Map<String, Map<String, TextEditingController>> fareControllers = {
-    for (final type in ['bike', 'car'])
+    for (final type in ['bike', 'cng', 'car'])
       type: {
         'base': TextEditingController(),
         'perKm': TextEditingController(),
