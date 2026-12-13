@@ -22,6 +22,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
+      - name: Set up Deno for Edge Function type checks
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check Ride BD Edge Functions
+        run: >-
+          deno check
+          supabase/functions/send-push/index.ts
+          supabase/functions/notify-ride-event/index.ts
+          supabase/functions/notify-chat-message/index.ts
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
