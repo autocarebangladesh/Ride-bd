@@ -28,6 +28,8 @@ class RideBdPushService {
   static StreamSubscription<AuthState>? _authSubscription;
   static StreamSubscription<String>? _tokenSubscription;
   static StreamSubscription<RemoteMessage>? _foregroundSubscription;
+  static String? _registeredUserId;
+  static String? _registeredToken;
 
   static Future<void> initialize() async {
     FirebaseMessaging.onBackgroundMessage(rideBdFirebaseBackgroundHandler);
@@ -72,21 +74,75 @@ class RideBdPushService {
       );
     });
 
-    _tokenSubscription ??= messaging.onTokenRefresh.listen((_) {
-      _registerCurrentToken();
+    _tokenSubscription ??= messaging.onTokenRefresh.listen((newToken) async {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user != null &&
+          _registeredUserId == user.id &&
+          _registeredToken != null &&
+          _registeredToken != newToken) {
+        try {
+          await Supabase.instance.client.from('rbd_device_tokens')
+              .delete()
+              .eq('user_id', user.id)
+              .eq('device_token', _registeredToken!);
+        } catch (_) {
+          // Register the new token even if cleanup of the old token fails.
+        }
+      }
+      await _registerCurrentToken(tokenOverride: newToken);
     });
+
     _authSubscription ??= Supabase.instance.client.auth.onAuthStateChange.listen((_) {
       _registerCurrentToken();
     });
   }
 
-  static Future<void> _registerCurrentToken() async {
+  /// Remove this installation's token before signing out so the previous
+  /// account cannot continue receiving private ride notifications on this phone.
+  static Future<void> signOut() async {
+    await unregisterCurrentToken();
+    await Supabase.instance.client.auth.signOut();
+  }
+
+  static Future<void> unregisterCurrentToken() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return;
+    try {
+      final token = _registeredUserId == user.id
+          ? _registeredToken
+          : await FirebaseMessaging.instance.getToken();
+      if (token != null && token.isNotEmpty) {
+        await Supabase.instance.client.from('rbd_device_tokens')
+            .delete()
+            .eq('user_id', user.id)
+            .eq('device_token', token);
+      }
+    } catch (_) {
+      // Sign-out must remain possible even if token cleanup is temporarily unavailable.
+    } finally {
+      _registeredUserId = null;
+      _registeredToken = null;
+    }
+  }
+
+  static Future<void> _registerCurrentToken({String? tokenOverride}) async {
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) return;
 
     try {
-      final token = await FirebaseMessaging.instance.getToken();
+      final token = tokenOverride ?? await FirebaseMessaging.instance.getToken();
       if (token == null || token.isEmpty) return;
+
+      if (_registeredUserId == user.id &&
+          _registeredToken != null &&
+          _registeredToken != token) {
+        try {
+          await Supabase.instance.client.from('rbd_device_tokens')
+              .delete()
+              .eq('user_id', user.id)
+              .eq('device_token', _registeredToken!);
+        } catch (_) {}
+      }
 
       await Supabase.instance.client.from('rbd_device_tokens').upsert({
         'user_id': user.id,
@@ -95,6 +151,9 @@ class RideBdPushService {
         'is_active': true,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       }, onConflict: 'user_id,device_token');
+
+      _registeredUserId = user.id;
+      _registeredToken = token;
     } catch (_) {
       // Push registration must never prevent the ride app from opening.
     }
