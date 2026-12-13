@@ -90,6 +90,9 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
   final profilePhone = TextEditingController();
   bool loadingProfile = false;
   bool savingProfile = false;
+  List<dynamic> savedPlaces = [];
+  bool loadingSavedPlaces = false;
+  bool savingSavedPlace = false;
 
   // Fast local Dhaka area suggestions appear from the first typed character.
   static const List<Map<String, dynamic>> _dhakaAreas = [
@@ -200,6 +203,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
       loadCustomerNotifications();
       loadSupportTickets();
       loadCustomerProfile();
+      loadSavedPlaces();
     });
   }
 
@@ -214,6 +218,102 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
         };
       });
     } catch (_) {}
+  }
+
+  Future<void> loadSavedPlaces() async {
+    if (mounted) setState(() => loadingSavedPlaces = true);
+    try {
+      final rows = await RideApi.mySavedPlaces();
+      if (mounted) setState(() => savedPlaces = rows);
+    } catch (e) {
+      if (mounted) setState(() => result = 'Saved Places লোড হয়নি: $e');
+    } finally {
+      if (mounted) setState(() => loadingSavedPlaces = false);
+    }
+  }
+
+  Future<void> saveCurrentPlace(bool isPickup) async {
+    final point = isPickup ? pickupPoint : destinationPoint;
+    final address = (isPickup ? pickup.text : destination.text).trim();
+    if (point == null || address.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('আগে ম্যাপে সঠিক জায়গা নির্বাচন করুন।')),
+      );
+      return;
+    }
+    final controller = TextEditingController(text: isPickup ? 'বাসা' : 'অফিস');
+    final label = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Saved Place সংরক্ষণ'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 40,
+          decoration: const InputDecoration(labelText: 'নাম (যেমন: বাসা, অফিস)'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('বাতিল')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('সংরক্ষণ')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (label == null || label.trim().isEmpty) return;
+    setState(() => savingSavedPlace = true);
+    try {
+      await RideApi.savePlace(
+        label: label,
+        address: address,
+        latitude: point.latitude,
+        longitude: point.longitude,
+      );
+      await loadSavedPlaces();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Saved Place সংরক্ষণ হয়েছে।')),
+      );
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('সংরক্ষণ হয়নি: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => savingSavedPlace = false);
+    }
+  }
+
+  Future<void> deleteSavedPlace(String id) async {
+    try {
+      await RideApi.deleteSavedPlace(id);
+      await loadSavedPlaces();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('মুছতে সমস্যা হয়েছে: $e')),
+      );
+    }
+  }
+
+  void applySavedPlace(Map<String, dynamic> place, bool isPickup) {
+    final point = LatLng(
+      (place['latitude'] as num).toDouble(),
+      (place['longitude'] as num).toDouble(),
+    );
+    setState(() {
+      if (isPickup) {
+        pickup.text = place['address'].toString();
+        pickupPoint = point;
+        selectingPickup = false;
+      } else {
+        destination.text = place['address'].toString();
+        destinationPoint = point;
+        selectingPickup = true;
+      }
+      routePoints = [];
+      routeKm = null;
+      routeMinutes = null;
+    });
+    if (pickupPoint != null && destinationPoint != null) {
+      loadRoadRoute(pickupPoint!, destinationPoint!);
+    }
   }
 
   double? get estimatedFare {
@@ -1046,6 +1146,63 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
           onPressed: locating ? null : useCurrentLocation,
           icon: const Icon(Icons.my_location),
           label: Text(locating ? 'আপনার অবস্থান নেওয়া হচ্ছে...' : 'বর্তমান অবস্থানকে Pickup করুন'),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(children: [
+                  Icon(Icons.bookmark_outline, color: Color(0xFF087F5B)),
+                  SizedBox(width: 8),
+                  Text('Saved Places', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                ]),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  OutlinedButton.icon(
+                    onPressed: savingSavedPlace ? null : () => saveCurrentPlace(true),
+                    icon: const Icon(Icons.home_outlined),
+                    label: const Text('Pickup সংরক্ষণ'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: savingSavedPlace ? null : () => saveCurrentPlace(false),
+                    icon: const Icon(Icons.work_outline),
+                    label: const Text('Destination সংরক্ষণ'),
+                  ),
+                ]),
+                if (loadingSavedPlaces) const LinearProgressIndicator(),
+                if (savedPlaces.isEmpty && !loadingSavedPlaces)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: Text('আপনার বাসা বা অফিসের ঠিকানা এখানে সংরক্ষণ করতে পারবেন।'),
+                  ),
+                ...savedPlaces.map((item) {
+                  final place = Map<String, dynamic>.from(item as Map);
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.place_outlined),
+                    title: Text(place['label']?.toString() ?? 'Saved Place'),
+                    subtitle: Text(place['address']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
+                    trailing: PopupMenuButton<String>(
+                      tooltip: 'Saved Place ব্যবহার করুন',
+                      onSelected: (action) {
+                        if (action == 'pickup') applySavedPlace(place, true);
+                        if (action == 'destination') applySavedPlace(place, false);
+                        if (action == 'delete') deleteSavedPlace(place['id'].toString());
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: 'pickup', child: Text('Pickup হিসেবে ব্যবহার করুন')),
+                        PopupMenuItem(value: 'destination', child: Text('Destination হিসেবে ব্যবহার করুন')),
+                        PopupMenuItem(value: 'delete', child: Text('মুছে ফেলুন')),
+                      ],
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
         ),
         const SizedBox(height: 8),
         Row(
