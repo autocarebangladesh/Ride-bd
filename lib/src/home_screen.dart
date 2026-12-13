@@ -730,6 +730,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     }
   }
 
+  Future<void> loadSupportTickets() async {
     if (!mounted) return;
     setState(() => loadingSupport = true);
     try {
