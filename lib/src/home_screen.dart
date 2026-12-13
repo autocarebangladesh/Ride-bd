@@ -65,6 +65,40 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
   int? routeMinutes;
   bool resolvingAddress = false;
   bool loadingRoute = false;
+  Map<String, dynamic> fareSettings = {};
+
+  @override
+  void initState() {
+    super.initState();
+    loadFareSettings();
+  }
+
+  Future<void> loadFareSettings() async {
+    try {
+      final rows = await RideApi.publicFares();
+      if (!mounted) return;
+      setState(() {
+        fareSettings = {
+          for (final row in rows)
+            (row['vehicle_type'] as String): Map<String, dynamic>.from(row as Map),
+        };
+      });
+    } catch (_) {}
+  }
+
+  double? get estimatedFare {
+    final p = pickupPoint;
+    final d = destinationPoint;
+    final fare = fareSettings[vehicle];
+    if (p == null || d == null || fare == null) return null;
+    final distanceKm = Geolocator.distanceBetween(
+      p.latitude, p.longitude, d.latitude, d.longitude,
+    ) / 1000;
+    final base = (fare['base_fare'] as num).toDouble();
+    final perKm = (fare['per_km'] as num).toDouble();
+    final minimum = (fare['minimum_fare'] as num).toDouble();
+    return (base + perKm * distanceKm).clamp(minimum, double.infinity).toDouble();
+  }
 
   @override
   void dispose() {
@@ -357,6 +391,12 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
         if (loadingRoute) const Padding(padding: EdgeInsets.only(top: 6), child: LinearProgressIndicator()),
         if (routeKm != null && routeMinutes != null)
           Card(child: ListTile(leading: const Icon(Icons.route), title: Text('আনুমানিক রাস্তার দূরত্ব: ${routeKm!.toStringAsFixed(1)} কিমি'), subtitle: Text('আনুমানিক সময়: ${routeMinutes!} মিনিট। ট্রাফিক ও বাস্তব রাস্তার কারণে পরিবর্তিত হতে পারে।'))),
+        if (estimatedFare != null)
+          Card(child: ListTile(
+            leading: const Icon(Icons.payments_outlined),
+            title: Text('আনুমানিক ভাড়া: ৳${estimatedFare!.toStringAsFixed(0)}'),
+            subtitle: const Text('বেস ভাড়া ও সরলরেখার দূরত্ব অনুযায়ী প্রাথমিক হিসাব। চূড়ান্ত ভাড়া সার্ভার নির্ধারণ করবে।'),
+          )),
         const SizedBox(height: 8),
         Card(
           child: Padding(
@@ -496,6 +536,29 @@ class _AdminPanelState extends State<AdminPanel> {
   dynamic summary;
   String message = '';
   bool loading = false;
+  final Map<String, Map<String, TextEditingController>> fareControllers = {
+    for (final type in ['bike', 'car'])
+      type: {
+        'base': TextEditingController(),
+        'perKm': TextEditingController(),
+        'perMinute': TextEditingController(),
+        'minimum': TextEditingController(),
+      },
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    loadFares();
+  }
+
+  @override
+  void dispose() {
+    for (final group in fareControllers.values) {
+      for (final controller in group.values) { controller.dispose(); }
+    }
+    super.dispose();
+  }
 
   Future<void> load() async {
     setState(() { loading = true; message = ''; });
@@ -509,6 +572,74 @@ class _AdminPanelState extends State<AdminPanel> {
     }
   }
 
+  Future<void> loadFares() async {
+    setState(() { loading = true; message = ''; });
+    try {
+      final rows = await RideApi.adminFares();
+      if (!mounted) return;
+      for (final row in rows) {
+        final fields = fareControllers[row['vehicle_type'] as String];
+        if (fields == null) continue;
+        fields['base']!.text = row['base_fare'].toString();
+        fields['perKm']!.text = row['per_km'].toString();
+        fields['perMinute']!.text = row['per_minute'].toString();
+        fields['minimum']!.text = row['minimum_fare'].toString();
+      }
+    } catch (e) {
+      if (mounted) setState(() => message = 'ভাড়ার সেটিং লোড হয়নি: $e');
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> saveFare(String type) async {
+    setState(() { loading = true; message = ''; });
+    try {
+      final fields = fareControllers[type]!;
+      double read(String key) {
+        final value = double.tryParse(fields[key]!.text.trim());
+        if (value == null || value < 0) throw FormatException('সঠিক অঙ্ক লিখুন');
+        return value;
+      }
+      await RideApi.updateFare(
+        vehicleType: type,
+        baseFare: read('base'),
+        perKm: read('perKm'),
+        perMinute: read('perMinute'),
+        minimumFare: read('minimum'),
+      );
+      await loadFares();
+      if (mounted) setState(() => message = '${type.toUpperCase()} ভাড়া সংরক্ষণ হয়েছে।');
+    } catch (e) {
+      if (mounted) setState(() => message = 'ভাড়া সংরক্ষণ হয়নি: $e');
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Widget fareEditor(String type, String title) {
+    final fields = fareControllers[type]!;
+    Widget field(String key, String label) => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: TextField(
+        controller: fields[key],
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+      ),
+    );
+    return Card(child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        field('base', 'বেস ভাড়া (৳)'),
+        field('perKm', 'প্রতি কিলোমিটার (৳)'),
+        field('perMinute', 'প্রতি মিনিট (৳)'),
+        field('minimum', 'সর্বনিম্ন ভাড়া (৳)'),
+        FilledButton(onPressed: loading ? null : () => saveFare(type), child: Text('$title ভাড়া সংরক্ষণ')),
+      ]),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
     Text('Admin Dashboard', style: Theme.of(context).textTheme.headlineSmall),
@@ -516,7 +647,13 @@ class _AdminPanelState extends State<AdminPanel> {
     const SizedBox(height: 12),
     FilledButton(onPressed: loading ? null : load, child: Text(loading ? 'লোড হচ্ছে...' : 'Dashboard Summary')),
     if (summary != null) SelectableText(summary.toString()),
+    const SizedBox(height: 16),
+    Text('ভাড়া নিয়ন্ত্রণ', style: Theme.of(context).textTheme.titleLarge),
+    const Text('এই পরিবর্তন Customer App-এর পরবর্তী বুকিংয়ে কার্যকর হবে।'),
+    fareEditor('bike', 'Bike'),
+    fareEditor('car', 'Car'),
+    OutlinedButton(onPressed: loading ? null : loadFares, child: const Text('বর্তমান ভাড়া আবার লোড করুন')),
     if (message.isNotEmpty) SelectableText(message),
-    const Text('নোট: Rider/vehicle/document approval, fare controls, commission remittance review ও user management-এর পূর্ণ UI এখনো বাকি।'),
+    const Text('নোট: Rider/vehicle/document approval, commission remittance review ও user management-এর পূর্ণ UI এখনো বাকি।'),
   ]);
 }
