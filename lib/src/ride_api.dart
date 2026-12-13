@@ -36,6 +36,9 @@ class RideApi {
     return List<dynamic>.from(data as List);
   }
 
+  static Future<List<dynamic>> riderRideHistory() async =>
+      List<dynamic>.from(await _db.rpc('rbd_rider_ride_history_v1') as List);
+
   static Future<List<dynamic>> trackRide(String rideId) async {
     final data = await _db.rpc('rbd_customer_track_ride', params: {'p_ride_id': rideId});
     return List<dynamic>.from(data as List);
