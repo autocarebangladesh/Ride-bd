@@ -50,7 +50,7 @@ class RideBdApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: rideBdAppRole == 'driver' ? 'Ride BD সম্মানিত ড্রাইভার' : 'Ride BD – সম্মানিত যাত্রী',
+    title: rideBdAppRole == 'admin' ? 'Ride BD Admin' : rideBdAppRole == 'driver' ? 'Ride BD সম্মানিত ড্রাইভার' : 'Ride BD – সম্মানিত যাত্রী',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF087F5B), brightness: Brightness.light),
