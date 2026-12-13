@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'ad_widgets.dart';
+import 'admob_banner.dart';
 import 'rewards_widgets.dart'; // Customer, driver, and Admin offer panels — live settings from Supabase
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -1583,6 +1584,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
           ),
         )),
         const RideBdAdBanner(audience: 'customer'),
+        const RideBdAdMobBanner(),
         const RideBdCustomerRewardsCard(),
         Card(
           elevation: 2,
