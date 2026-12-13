@@ -171,7 +171,7 @@ Deno.serve(async (req: Request) => {
           body: JSON.stringify({
             user_ids: nearbyIds,
             title: "নতুন Ride Request",
-            message: `নতুন ${vehicleType === "bike" ? "Bike" : "Car"} রাইড এসেছে। কাছাকাছি থাকলে অ্যাপে দেখুন।`,
+            message: `নতুন ${vehicleType === "bike" ? "Bike" : vehicleType === "cng" ? "CNG" : "Car"} রাইড এসেছে। কাছাকাছি থাকলে অ্যাপে দেখুন।`,
             data: { type: "new_ride", ride_id: ride.id },
           }),
         });
