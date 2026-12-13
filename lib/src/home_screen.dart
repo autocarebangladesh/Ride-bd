@@ -1400,6 +1400,14 @@ class RiderPanel extends StatefulWidget {
 
 class _RiderPanelState extends State<RiderPanel> {
   final rideId = TextEditingController();
+  final vehicleBrand = TextEditingController();
+  final vehicleModel = TextEditingController();
+  final vehicleRegistration = TextEditingController();
+  final vehicleColor = TextEditingController();
+  String vehicleType = 'bike';
+  bool loadingVehicle = false;
+  bool savingVehicle = false;
+  Map<String, dynamic>? myVehicle;
   final commissionAmount = TextEditingController();
   final commissionReference = TextEditingController();
   String commissionMethod = 'cash';
@@ -1420,6 +1428,7 @@ class _RiderPanelState extends State<RiderPanel> {
   @override
   void initState() {
     super.initState();
+    loadMyVehicle();
   }
 
   @override
@@ -1427,9 +1436,73 @@ class _RiderPanelState extends State<RiderPanel> {
     locationSubscription?.cancel();
     rideRefreshTimer?.cancel();
     rideId.dispose();
+    vehicleBrand.dispose();
+    vehicleModel.dispose();
+    vehicleRegistration.dispose();
+    vehicleColor.dispose();
     commissionAmount.dispose();
     commissionReference.dispose();
     super.dispose();
+  }
+
+  Future<void> loadMyVehicle() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return;
+    if (mounted) setState(() => loadingVehicle = true);
+    try {
+      final rows = await Supabase.instance.client
+          .from('rbd_vehicles')
+          .select('id,vehicle_type,brand,model,registration_number,color,approval_status,created_at')
+          .eq('user_id', user.id)
+          .order('created_at', ascending: false)
+          .limit(10);
+      if (!mounted) return;
+      final vehicles = List<Map<String, dynamic>>.from(rows);
+      final current = vehicles.firstWhere(
+        (v) => v['approval_status'] == 'approved',
+        orElse: () => vehicles.isNotEmpty ? vehicles.first : <String, dynamic>{},
+      );
+      setState(() {
+        myVehicle = current.isEmpty ? null : current;
+        if (myVehicle != null) {
+          vehicleType = myVehicle!['vehicle_type']?.toString() == 'car' ? 'car' : 'bike';
+          vehicleBrand.text = myVehicle!['brand']?.toString() ?? '';
+          vehicleModel.text = myVehicle!['model']?.toString() ?? '';
+          vehicleRegistration.text = myVehicle!['registration_number']?.toString() ?? '';
+          vehicleColor.text = myVehicle!['color']?.toString() ?? '';
+        }
+      });
+    } catch (e) {
+      if (mounted) setState(() => message = 'গাড়ির তথ্য লোড হয়নি: $e');
+    } finally {
+      if (mounted) setState(() => loadingVehicle = false);
+    }
+  }
+
+  Future<void> submitVehicleUpdate() async {
+    final brand = vehicleBrand.text.trim();
+    final model = vehicleModel.text.trim();
+    final registration = vehicleRegistration.text.trim().toUpperCase();
+    if (brand.length < 2 || model.isEmpty || registration.length < 4) {
+      setState(() => message = 'গাড়ির ব্র্যান্ড, মডেল ও সঠিক রেজিস্ট্রেশন নম্বর দিন।');
+      return;
+    }
+    setState(() { savingVehicle = true; message = ''; });
+    try {
+      final id = await Supabase.instance.client.rpc('rbd_request_vehicle_update', params: {
+        'p_vehicle_type': vehicleType,
+        'p_brand': brand,
+        'p_model': model,
+        'p_registration_number': registration,
+        'p_color': vehicleColor.text.trim().isEmpty ? null : vehicleColor.text.trim(),
+      });
+      await loadMyVehicle();
+      if (mounted) setState(() => message = 'গাড়ির তথ্য ও নম্বর Admin অনুমোদনের জন্য জমা হয়েছে। আবেদন ID: $id। অনুমোদন না হওয়া পর্যন্ত আগের গাড়ির অনুমোদন বহাল থাকবে।');
+    } catch (e) {
+      if (mounted) setState(() => message = 'গাড়ির তথ্য জমা হয়নি: $e');
+    } finally {
+      if (mounted) setState(() => savingVehicle = false);
+    }
   }
 
   Future<void> uploadRiderDocument(String documentType) async {
@@ -1653,6 +1726,50 @@ class _RiderPanelState extends State<RiderPanel> {
         ])),
         const Icon(Icons.two_wheeler_rounded, color: Colors.white, size: 48),
       ]),
+    ),
+    Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('আমার গাড়ি ও রেজিস্ট্রেশন নম্বর', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          const SizedBox(height: 6),
+          if (loadingVehicle) const LinearProgressIndicator(),
+          if (myVehicle != null) ...[
+            Text('বর্তমান নম্বর: ${myVehicle!['registration_number'] ?? '—'}',
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+            Text('Status: ${myVehicle!['approval_status'] ?? '—'}'),
+            const SizedBox(height: 8),
+          ] else
+            const Text('এখনো কোনো গাড়ির তথ্য পাওয়া যায়নি। নিচে তথ্য দিন।'),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'bike', label: Text('Bike'), icon: Icon(Icons.two_wheeler)),
+              ButtonSegment(value: 'car', label: Text('Car'), icon: Icon(Icons.directions_car)),
+            ],
+            selected: {vehicleType},
+            onSelectionChanged: savingVehicle ? null : (v) => setState(() => vehicleType = v.first),
+          ),
+          const SizedBox(height: 10),
+          TextField(controller: vehicleBrand, textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'গাড়ির ব্র্যান্ড', border: OutlineInputBorder())),
+          const SizedBox(height: 8),
+          TextField(controller: vehicleModel, textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'মডেল', border: OutlineInputBorder())),
+          const SizedBox(height: 8),
+          TextField(controller: vehicleRegistration, textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(labelText: 'গাড়ির রেজিস্ট্রেশন নম্বর', hintText: 'যেমন: ঢাকা মেট্রো-হ ১২-৩৪৫৬', border: OutlineInputBorder())),
+          const SizedBox(height: 8),
+          TextField(controller: vehicleColor, textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'গাড়ির রং (ঐচ্ছিক)', border: OutlineInputBorder())),
+          const SizedBox(height: 10),
+          SizedBox(width: double.infinity, child: FilledButton.icon(
+            onPressed: savingVehicle ? null : submitVehicleUpdate,
+            icon: const Icon(Icons.save_outlined),
+            label: Text(savingVehicle ? 'জমা হচ্ছে...' : 'গাড়ির তথ্য / নম্বর জমা দিন'),
+          )),
+          const Text('নতুন নম্বর Admin অনুমোদন করলে পুরোনো অনুমোদিত গাড়িটি স্বয়ংক্রিয়ভাবে বন্ধ হবে।'),
+        ]),
+      ),
     ),
     OutlinedButton.icon(
       onPressed: loadingNotifications ? null : loadRiderNotifications,
