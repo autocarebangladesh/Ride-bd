@@ -922,6 +922,8 @@ class _RiderPanelState extends State<RiderPanel> {
   dynamic summary;
   List<dynamic> availableRides = [];
   bool loadingAvailableRides = false;
+  List<dynamic> riderHistory = [];
+  bool loadingRiderHistory = false;
   StreamSubscription<Position>? locationSubscription;
   Timer? rideRefreshTimer;
 
@@ -1031,6 +1033,55 @@ class _RiderPanelState extends State<RiderPanel> {
       if (mounted) setState(() => message = 'কমিশন দেখা যায়নি: $e');
     }
   }
+  
+  Future<void> loadRiderHistory() async {
+    setState(() => loadingRiderHistory = true);
+    try {
+      final rows = await RideApi.riderRideHistory();
+      if (mounted) setState(() => riderHistory = rows);
+    } catch (e) {
+      if (mounted) setState(() => message = 'Rider history পাওয়া যায়নি: $e');
+    } finally {
+      if (mounted) setState(() => loadingRiderHistory = false);
+    }
+  }
+
+  Future<void> cancelAssignedRide() async {
+    final id = rideId.text.trim();
+    if (id.isEmpty) {
+      setState(() => message = 'প্রথমে Ride ID দিন।');
+      return;
+    }
+    await runAction(() => RideApi.cancelRide(id), 'Ride বাতিল করা হয়েছে।');
+  }
+
+  Future<void> sendRiderSos() async {
+    final id = rideId.text.trim();
+    setState(() => loading = true);
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        throw Exception('SOS পাঠানোর আগে GPS চালু করুন।');
+      }
+      final permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+        throw Exception('SOS-এর জন্য Location permission প্রয়োজন।');
+      }
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
+      );
+      final alertId = await RideApi.sendSos(
+        rideId: id.isEmpty ? null : id,
+        latitude: position.latitude,
+        longitude: position.longitude,
+        message: 'Rider emergency alert from Ride BD',
+      );
+      if (mounted) setState(() => message = 'SOS Admin-এর কাছে পাঠানো হয়েছে: $alertId');
+    } catch (e) {
+      if (mounted) setState(() => message = 'SOS পাঠানো যায়নি: $e');
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
@@ -1080,6 +1131,22 @@ class _RiderPanelState extends State<RiderPanel> {
       OutlinedButton(onPressed: loading ? null : () => runAction(() => RideApi.updateRideStatus(rideId.text.trim(), 'in_progress'), 'Ride শুরু হয়েছে'), child: const Text('Ride শুরু')),
       OutlinedButton(onPressed: loading ? null : () => runAction(() => RideApi.updateRideStatus(rideId.text.trim(), 'completed'), 'Ride সম্পন্ন হয়েছে'), child: const Text('Ride Complete')),
     ]),
+    const SizedBox(height: 8),
+    Wrap(spacing: 8, runSpacing: 8, children: [
+      OutlinedButton.icon(onPressed: loading ? null : cancelAssignedRide, icon: const Icon(Icons.cancel_outlined), label: const Text('Ride বাতিল')),
+      FilledButton.tonalIcon(onPressed: loading ? null : sendRiderSos, icon: const Icon(Icons.sos), label: const Text('জরুরি SOS')),
+    ]),
+    OutlinedButton.icon(
+      onPressed: loadingRiderHistory ? null : loadRiderHistory,
+      icon: const Icon(Icons.history),
+      label: Text(loadingRiderHistory ? 'ইতিহাস লোড হচ্ছে...' : 'আমার Ride History'),
+    ),
+    ...riderHistory.take(10).map((ride) => Card(child: ListTile(
+      title: Text('${ride['pickup_address']} → ${ride['destination_address']}', maxLines: 2, overflow: TextOverflow.ellipsis),
+      subtitle: Text('Status: ${ride['ride_status']} · ৳${ride['final_fare'] ?? ride['estimated_fare'] ?? '—'}'),
+      trailing: IconButton(icon: const Icon(Icons.edit_location_alt), tooltip: 'এই Ride পরিচালনা করুন',
+        onPressed: () => rideId.text = ride['ride_id'].toString()),
+    ))),
     const Divider(),
     const Text('Commission Summary', style: TextStyle(fontWeight: FontWeight.bold)),
     OutlinedButton(onPressed: loadSummary, child: const Text('আমার কমিশন দেখুন')),
