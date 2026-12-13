@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'ad_widgets.dart';
+import 'rewards_widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -1254,6 +1255,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
       padding: const EdgeInsets.all(16),
       children: [
         const RideBdAdBanner(audience: 'customer'),
+        const RideBdCustomerRewardsCard(),
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
@@ -2117,6 +2119,7 @@ class _RiderPanelState extends State<RiderPanel> {
         const Icon(Icons.two_wheeler_rounded, color: Colors.white, size: 48),
       ]),
     ),
+    const RideBdDriverRewardsCard(),
     Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -2680,6 +2683,7 @@ class _AdminPanelState extends State<AdminPanel> {
     ),
     const SizedBox(height: 12),
     const RideBdAdminAdsPanel(),
+    const RideBdAdminRewardsPanel(),
     const Divider(height: 32),
     const SizedBox(height: 12),
     FilledButton(onPressed: loading ? null : load, child: Text(loading ? 'লোড হচ্ছে...' : 'Dashboard Summary')),
