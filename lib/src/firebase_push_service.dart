@@ -1,11 +1,12 @@
 import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 @pragma('vm:entry-point')
 Future<void> rideBdFirebaseBackgroundHandler(RemoteMessage message) async {
-  // Background message entry point. Firebase initialization is handled by Android.
+  await Firebase.initializeApp();
 }
 
 class RideBdPushService {
