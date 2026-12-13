@@ -184,6 +184,12 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
   void initState() {
     super.initState();
     loadFareSettings();
+    // Load recent trips and notifications automatically for returning customers.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      loadCustomerHistory();
+      loadCustomerNotifications();
+    });
   }
 
   Future<void> loadFareSettings() async {
