@@ -52,13 +52,25 @@ jobs:
           code=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" --max-time 20 "https://xjcinxqubjpgbncwalrc.supabase.co/auth/v1/health" -H "apikey: $SUPABASE_ANON_KEY")
           echo "Supabase Auth health HTTP status: $code"
           test "$code" = "200" || { echo "::error::Ride BD Supabase Auth health check failed"; exit 1; }
-      - name: Build debug APK
+      - name: Build debug APK (retry transient Maven rate limits)
         env:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          flutter build apk --debug \
-            --dart-define=SUPABASE_URL="https://xjcinxqubjpgbncwalrc.supabase.co" \
-            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+          for attempt in 1 2 3 4 5; do
+            echo "APK build attempt $attempt of 5"
+            if flutter build apk --debug \
+              --dart-define=SUPABASE_URL="https://xjcinxqubjpgbncwalrc.supabase.co" \
+              --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 5 ]; then
+              delay=$((attempt * 30))
+              echo "Build failed; waiting ${delay}s before retrying dependency downloads."
+              sleep "$delay"
+            fi
+          done
+          echo "::error::APK build failed after 5 attempts."
+          exit 1
       - name: Upload APK artifact
         uses: actions/upload-artifact@v6
         with:
