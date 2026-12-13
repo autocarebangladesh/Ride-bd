@@ -196,6 +196,7 @@ class _LoginScreenState extends State<_LoginScreen> {
             'name': name.text.trim(),
             'phone': phone.text.trim(),
             'role': 'customer',
+          'app': 'ride_bd',
           },
         );
         if (!mounted) return;
