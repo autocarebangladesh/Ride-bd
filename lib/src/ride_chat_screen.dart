@@ -40,11 +40,12 @@ class _RideChatScreenState extends State<RideChatScreen> {
     if (text.isEmpty || user == null || _sending) return;
     setState(() => _sending = true);
     try {
-      await _db.from('rbd_ride_messages').insert({
+      final inserted = await _db.from('rbd_ride_messages').insert({
         'ride_id': widget.rideId,
         'sender_user_id': user.id,
         'message_text': text,
-      });
+      }).select('id').single();
+      await _notifyMessage(inserted['id'].toString());
       _message.clear();
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
@@ -82,17 +83,33 @@ class _RideChatScreenState extends State<RideChatScreen> {
         path, await picked.readAsBytes(),
         fileOptions: FileOptions(contentType: mime, upsert: false),
       );
-      await _db.from('rbd_ride_messages').insert({
+      final inserted = await _db.from('rbd_ride_messages').insert({
         'ride_id': widget.rideId,
         'sender_user_id': user.id,
         'attachment_path': path,
-      });
+      }).select('id').single();
+      await _notifyMessage(inserted['id'].toString());
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('ছবি পাঠানো যায়নি: $e')),
       );
     } finally {
       if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _notifyMessage(String messageId) async {
+    try {
+      final result = await _db.functions.invoke(
+        'notify-chat-message',
+        body: {'ride_id': widget.rideId, 'message_id': messageId},
+      );
+      if (result.status < 200 || result.status >= 300) {
+        debugPrint('Ride BD chat notification returned HTTP ${result.status}.');
+      }
+    } catch (error) {
+      // The chat message is already saved; a push outage must not undo it.
+      debugPrint('Ride BD chat notification could not be sent: $error');
     }
   }
 
@@ -129,7 +146,7 @@ class _RideChatScreenState extends State<RideChatScreen> {
         title: Text(widget.title),
         actions: [
           IconButton(
-            tooltip: 'ফোন কল',
+            tooltip: 'ফোন কল (বর্তমানে ফোন অ্যাপ)',
             onPressed: _callOtherParty,
             icon: const Icon(Icons.call_rounded),
           ),
