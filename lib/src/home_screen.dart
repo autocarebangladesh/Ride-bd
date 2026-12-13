@@ -2035,6 +2035,13 @@ class _RiderPanelState extends State<RiderPanel> {
     }, 'Ride গ্রহণ করা হয়েছে');
   }
 
+  Future<void> updateAssignedRideStatus(String id, String status, String success) async {
+    await runAction(() async {
+      await RideApi.updateRideStatus(id, status);
+      await loadRiderHistory();
+    }, success);
+  }
+
   Future<void> runAction(Future<void> Function() action, String success) async {
     setState(() { loading = true; message = ''; });
     try {
@@ -2060,7 +2067,13 @@ class _RiderPanelState extends State<RiderPanel> {
     setState(() => loadingRiderHistory = true);
     try {
       final rows = await RideApi.riderRideHistory();
-      if (mounted) setState(() => riderHistory = rows);
+      if (mounted) {
+        setState(() => riderHistory = rows);
+        final active = rows.where((ride) =>
+          ['accepted', 'driver_arriving', 'in_progress'].contains(ride['ride_status'])
+        ).toList();
+        if (active.isNotEmpty) rideId.text = active.first['ride_id'].toString();
+      }
     } catch (e) {
       if (mounted) setState(() => message = 'Rider history পাওয়া যায়নি: $e');
     } finally {
@@ -2259,37 +2272,49 @@ class _RiderPanelState extends State<RiderPanel> {
     ))),
     ...riderHistory.where((ride) =>
       ['accepted', 'driver_arriving', 'in_progress'].contains(ride['ride_status'])
-    ).map((ride) => Card(
-      color: const Color(0xFFEAF2FF),
-      child: ListTile(
-        leading: const CircleAvatar(
-          backgroundColor: Color(0xFF155EEF),
-          child: Icon(Icons.route_rounded, color: Colors.white),
+    ).map((ride) {
+      final status = ride['ride_status'].toString();
+      final nextStatus = status == 'accepted'
+          ? 'driver_arriving'
+          : status == 'driver_arriving'
+              ? 'in_progress'
+              : 'completed';
+      final actionLabel = status == 'accepted'
+          ? 'যাত্রীর কাছে যাচ্ছি'
+          : status == 'driver_arriving'
+              ? 'যাত্রা শুরু'
+              : 'যাত্রা সম্পন্ন';
+      return Card(
+        color: const Color(0xFFEAF2FF),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const Icon(Icons.route_rounded, color: Color(0xFF155EEF)),
+              const SizedBox(width: 8),
+              const Expanded(child: Text('আপনার চলমান Ride', style: TextStyle(fontWeight: FontWeight.w800))),
+              Chip(label: Text(status.toUpperCase())),
+            ]),
+            const SizedBox(height: 8),
+            Text('${ride['pickup_address']} → ${ride['destination_address']}'),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: loading ? null : () => updateAssignedRideStatus(
+                  ride['ride_id'].toString(), nextStatus, actionLabel + ' — Status আপডেট হয়েছে',
+                ),
+                icon: Icon(nextStatus == 'completed' ? Icons.flag_rounded : Icons.arrow_forward_rounded),
+                label: Text(actionLabel),
+              ),
+            ),
+          ]),
         ),
-        title: const Text('আপনার চলমান Ride', style: TextStyle(fontWeight: FontWeight.w800)),
-        subtitle: Text(
-          '${ride['pickup_address']} → ${ride['destination_address']}\nStatus: ${ride['ride_status']}',
-          maxLines: 3,
-          overflow: TextOverflow.ellipsis,
-        ),
-        trailing: IconButton(
-          tooltip: 'এই Ride পরিচালনা করুন',
-          icon: const Icon(Icons.open_in_new),
-          onPressed: () => setState(() => rideId.text = ride['ride_id'].toString()),
-        ),
-      ),
-    )),
+      );
+    }),
     const Divider(),
-    const Text('Ride পরিচালনা', style: TextStyle(fontWeight: FontWeight.bold)),
-    TextField(controller: rideId, decoration: const InputDecoration(labelText: 'Ride ID', border: OutlineInputBorder())),
-    const SizedBox(height: 8),
-    FilledButton(onPressed: loading ? null : () => runAction(() => RideApi.acceptRide(rideId.text.trim()), 'Ride গ্রহণ করা হয়েছে'), child: const Text('Ride Accept')),
-    Wrap(spacing: 8, runSpacing: 8, children: [
-      OutlinedButton(onPressed: loading ? null : () => runAction(() => RideApi.updateRideStatus(rideId.text.trim(), 'driver_arriving'), 'Driver arriving status আপডেট হয়েছে'), child: const Text('যাত্রীর কাছে যাচ্ছি')),
-      OutlinedButton(onPressed: loading ? null : () => runAction(() => RideApi.updateRideStatus(rideId.text.trim(), 'in_progress'), 'Ride শুরু হয়েছে'), child: const Text('Ride শুরু')),
-      OutlinedButton(onPressed: loading ? null : () => runAction(() => RideApi.updateRideStatus(rideId.text.trim(), 'completed'), 'Ride সম্পন্ন হয়েছে'), child: const Text('Ride Complete')),
-    ]),
-    const SizedBox(height: 8),
+    const Text('Ride নিরাপত্তা', style: TextStyle(fontWeight: FontWeight.bold)),
+    const Divider(),
     Wrap(spacing: 8, runSpacing: 8, children: [
       OutlinedButton.icon(onPressed: loading ? null : cancelAssignedRide, icon: const Icon(Icons.cancel_outlined), label: const Text('Ride বাতিল')),
       FilledButton.tonalIcon(onPressed: loading ? null : sendRiderSos, icon: const Icon(Icons.sos), label: const Text('জরুরি SOS')),
