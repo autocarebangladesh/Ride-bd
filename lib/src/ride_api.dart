@@ -72,6 +72,33 @@ class RideApi {
     return result.toString();
   }
 
+  static Future<List<dynamic>> adminRiders() async =>
+      List<dynamic>.from(await _db.rpc('rbd_admin_get_riders') as List);
+
+  static Future<List<dynamic>> adminUsers({String? role, String? search}) async =>
+      List<dynamic>.from(await _db.rpc('rbd_admin_get_users', params: {
+        'p_role': role,
+        'p_search': search,
+      }) as List);
+
+  static Future<List<dynamic>> adminPendingVehicles() async =>
+      List<dynamic>.from(await _db.rpc('rbd_admin_pending_vehicles_v2') as List);
+
+  static Future<void> adminReviewVehicle(String id, String decision) async {
+    await _db.rpc('rbd_admin_review_vehicle', params: {
+      'p_vehicle_id': id, 'p_decision': decision,
+    });
+  }
+
+  static Future<List<dynamic>> adminRemittances() async =>
+      List<dynamic>.from(await _db.rpc('rbd_admin_commission_remittances') as List);
+
+  static Future<void> adminReviewRemittance(String id, String decision) async {
+    await _db.rpc('rbd_admin_review_commission_remittance', params: {
+      'p_remittance_id': id, 'p_decision': decision,
+    });
+  }
+
   static Future<dynamic> adminSummary() =>
       _db.rpc('rbd_admin_dashboard_summary');
 
