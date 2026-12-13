@@ -69,6 +69,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
   Map<String, dynamic> fareSettings = {};
   final trackingRideId = TextEditingController();
   Map<String, dynamic>? trackedRide;
+  LatLng? riderPoint;
   Timer? trackingTimer;
 
   @override
@@ -276,7 +277,15 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
         destinationLng: d.longitude,
         estimatedMinutes: (routeMinutes ?? 0).toDouble(),
       );
-      if (mounted) setState(() { result = 'বুকিং অনুরোধ তৈরি হয়েছে। Ride ID: $id'; trackingRideId.text = id; });
+      if (mounted) {
+        setState(() {
+          result = 'বুকিং অনুরোধ তৈরি হয়েছে। Ride ID: $id';
+          trackingRideId.text = id;
+          trackedRide = null;
+          riderPoint = null;
+        });
+        startRideTracking();
+      }
     } catch (e) {
       if (mounted) setState(() => result = 'বুকিং হয়নি: $e');
     } finally {
@@ -290,7 +299,15 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     try {
       final rows = await RideApi.trackRide(id);
       if (!mounted || rows.isEmpty) return;
-      setState(() => trackedRide = Map<String, dynamic>.from(rows.first as Map));
+      final ride = Map<String, dynamic>.from(rows.first as Map);
+      final lat = double.tryParse(ride['rider_lat']?.toString() ?? '');
+      final lng = double.tryParse(ride['rider_lng']?.toString() ?? '');
+      final point = lat != null && lng != null ? LatLng(lat, lng) : null;
+      setState(() {
+        trackedRide = ride;
+        riderPoint = point;
+      });
+      if (point != null && mounted) mapController.move(point, 15);
       final status = trackedRide?['status']?.toString();
       if (status == 'completed' || status == 'cancelled') trackingTimer?.cancel();
     } catch (e) {
@@ -311,6 +328,27 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
   @override
   Widget build(BuildContext context) {
     final markers = <Marker>[
+      if (riderPoint != null)
+        Marker(
+          point: riderPoint!,
+          width: 58,
+          height: 58,
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFF087F5B), width: 3),
+              boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 8)],
+            ),
+            child: Icon(
+              trackedRide?['vehicle_type']?.toString() == 'car'
+                  ? Icons.directions_car_filled
+                  : Icons.two_wheeler,
+              color: const Color(0xFF087F5B),
+              size: 30,
+            ),
+          ),
+        ),
       if (pickupPoint != null)
         Marker(
           point: pickupPoint!,
@@ -435,7 +473,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
           ),
         ),
         const SizedBox(height: 8),
-        const Text('ম্যাপে ট্যাপ করে জায়গা নির্বাচন করুন। ঠিকানা স্বয়ংক্রিয়ভাবে খোঁজা হবে। সবুজ পিন = Pickup, লাল পিন = Destination।'),
+        const Text('ম্যাপে ট্যাপ করে জায়গা নির্বাচন করুন। ঠিকানা স্বয়ংক্রিয়ভাবে খোঁজা হবে। সবুজ পিন = Pickup, লাল পিন = Destination, সবুজ গাড়ি/বাইক = আপনার Rider-এর বর্তমান অবস্থান।'),
         if (resolvingAddress) const Padding(padding: EdgeInsets.only(top: 6), child: LinearProgressIndicator()),
         if (loadingRoute) const Padding(padding: EdgeInsets.only(top: 6), child: LinearProgressIndicator()),
         if (routeKm != null && routeMinutes != null)
@@ -467,9 +505,22 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
         OutlinedButton.icon(onPressed: startRideTracking, icon: const Icon(Icons.gps_fixed), label: const Text('রাইডের অবস্থা দেখুন')),
         if (trackedRide != null)
           Card(child: ListTile(
-            leading: const Icon(Icons.local_taxi),
-            title: Text('স্ট্যাটাস: ${trackedRide!['status']}'),
-            subtitle: Text('ভাড়া: ৳${trackedRide!['estimated_fare'] ?? '—'} · Rider GPS: ${trackedRide!['rider_lat'] ?? 'অপেক্ষায়'}, ${trackedRide!['rider_lng'] ?? ''}'),
+            leading: Icon(
+              trackedRide!['vehicle_type']?.toString() == 'car'
+                  ? Icons.directions_car_filled
+                  : Icons.two_wheeler,
+              color: const Color(0xFF087F5B),
+            ),
+            title: Text('রাইডের অবস্থা: ${trackedRide!['status']}'),
+            subtitle: Text(
+              'ভাড়া: ৳${trackedRide!['estimated_fare'] ?? '—'}\\n'
+              '${riderPoint == null ? 'Rider এখনো GPS পাঠাননি।' : 'Rider-এর অবস্থান ম্যাপে দেখানো হচ্ছে।'}',
+            ),
+            trailing: IconButton(
+              tooltip: 'অবস্থান আপডেট',
+              onPressed: refreshTrackedRide,
+              icon: const Icon(Icons.refresh),
+            ),
           )),
         const ListTile(
           contentPadding: EdgeInsets.zero,
