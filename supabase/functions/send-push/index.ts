@@ -110,7 +110,6 @@ Deno.serve(async (req: Request) => {
               notification: {
                 channel_id: "ride_bd_notifications",
                 sound: "default",
-                default_sound: true,
                 visibility: "PUBLIC",
               },
             },
