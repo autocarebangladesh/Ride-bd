@@ -1336,7 +1336,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
             Expanded(
               child: ChoiceChip(
                 selected: selectingPickup,
-                avatar: const Icon(Icons.trip_origin, color: Colors.green),
+                avatar: const Icon(Icons.trip_origin, color: Color(0xFF6D28D9)),
                 label: const Text('Pickup বাছুন'),
                 onSelected: (_) => setState(() => selectingPickup = true),
               ),
