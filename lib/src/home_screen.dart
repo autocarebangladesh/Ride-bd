@@ -194,6 +194,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
       if (!mounted) return;
       loadCustomerHistory();
       loadCustomerNotifications();
+      loadSupportTickets();
     });
   }
 
