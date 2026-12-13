@@ -737,7 +737,7 @@ class _RiderPanelState extends State<RiderPanel> {
         throw Exception('Background GPS চালাতে App Settings > Location থেকে “Allow all the time” দিন, তারপর আবার Online করুন।');
       }
       if (!await Geolocator.isLocationServiceEnabled()) throw Exception('ফোনের GPS চালু করুন');
-      const gpsSettings = AndroidSettings(
+      final gpsSettings = AndroidSettings(
         accuracy: LocationAccuracy.high,
         distanceFilter: 30,
         intervalDuration: Duration(seconds: 10),
