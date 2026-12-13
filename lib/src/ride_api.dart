@@ -99,6 +99,33 @@ class RideApi {
     });
   }
 
+  static Future<void> adminSetCommission(double percent) async {
+    await _db.rpc('rbd_admin_set_commission', params: {'p_percent': percent});
+  }
+
+  static Future<List<dynamic>> adminSosAlerts() async =>
+      List<dynamic>.from(await _db.rpc('rbd_admin_sos_list_v1') as List);
+
+  static Future<void> adminUpdateSos(String id, String status) async {
+    await _db.rpc('rbd_admin_update_sos_v1', params: {
+      'p_alert_id': id, 'p_status': status,
+    });
+  }
+
+  static Future<int> adminBroadcastNotification(String title, String message) async {
+    final result = await _db.rpc('rbd_admin_broadcast_notification', params: {
+      'p_title': title, 'p_message': message,
+    });
+    return (result as num).toInt();
+  }
+
+  static Future<String> adminSendNotification(String userId, String title, String message) async {
+    final result = await _db.rpc('rbd_admin_send_notification', params: {
+      'p_user_id': userId, 'p_title': title, 'p_message': message,
+    });
+    return result.toString();
+  }
+
   static Future<dynamic> adminSummary() =>
       _db.rpc('rbd_admin_dashboard_summary');
 
