@@ -1836,6 +1836,8 @@ class _RiderPanelState extends State<RiderPanel> {
   List<dynamic> riderNotifications = [];
   bool loadingNotifications = false;
   bool uploadingDocument = false;
+  String? riderAvatarUrl;
+  bool uploadingRiderAvatar = false;
   StreamSubscription<Position>? locationSubscription;
   Timer? rideRefreshTimer;
   Timer? gpsHeartbeatTimer;
@@ -1844,6 +1846,7 @@ class _RiderPanelState extends State<RiderPanel> {
   void initState() {
     super.initState();
     loadMyVehicle();
+    loadRiderAvatar();
     loadRiderHistory();
     restoreOnlineState();
   }
@@ -1861,6 +1864,59 @@ class _RiderPanelState extends State<RiderPanel> {
     commissionAmount.dispose();
     commissionReference.dispose();
     super.dispose();
+  }
+
+  Future<void> loadRiderAvatar() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return;
+    try {
+      final row = await Supabase.instance.client.from('rbd_profiles')
+          .select('avatar_path').eq('id', user.id).maybeSingle();
+      final path = row?['avatar_path']?.toString();
+      if (path == null || path.isEmpty) return;
+      final url = await Supabase.instance.client.storage
+          .from('rbd-profile-photos').createSignedUrl(path, 3600);
+      if (mounted) setState(() => riderAvatarUrl = url);
+    } catch (e) {
+      if (mounted) setState(() => message = 'Driver Profile ছবি লোড হয়নি: $e');
+    }
+  }
+
+  Future<void> uploadRiderAvatar() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null || uploadingRiderAvatar) return;
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery, imageQuality: 82, maxWidth: 1200,
+      );
+      if (picked == null) return;
+      final ext = picked.name.split('.').last.toLowerCase();
+      final mime = switch (ext) {
+        'jpg' || 'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        _ => '',
+      };
+      if (mime.isEmpty) throw Exception('JPG, PNG অথবা WEBP ছবি দিন।');
+      setState(() => uploadingRiderAvatar = true);
+      final path = '${user.id}/driver-avatar.$ext';
+      await Supabase.instance.client.storage.from('rbd-profile-photos').uploadBinary(
+        path, await picked.readAsBytes(),
+        fileOptions: FileOptions(contentType: mime, upsert: true),
+      );
+      await Supabase.instance.client.from('rbd_profiles')
+          .update({'avatar_path': path}).eq('id', user.id);
+      final url = await Supabase.instance.client.storage
+          .from('rbd-profile-photos').createSignedUrl(path, 3600);
+      if (mounted) setState(() {
+        riderAvatarUrl = url;
+        message = 'Driver Profile Photo আপডেট হয়েছে।';
+      });
+    } catch (e) {
+      if (mounted) setState(() => message = 'Profile Photo আপলোড হয়নি: $e');
+    } finally {
+      if (mounted) setState(() => uploadingRiderAvatar = false);
+    }
   }
 
   Future<void> loadMyVehicle() async {
@@ -2199,6 +2255,27 @@ class _RiderPanelState extends State<RiderPanel> {
       ]),
     ),
     const RideBdDriverRewardsCard(),
+    Card(
+      child: ListTile(
+        leading: CircleAvatar(
+          radius: 28,
+          backgroundColor: const Color(0xFFE9DDFF),
+          backgroundImage: riderAvatarUrl == null ? null : NetworkImage(riderAvatarUrl!),
+          child: riderAvatarUrl == null
+              ? const Icon(Icons.person_rounded, color: Color(0xFF6D28D9), size: 30)
+              : null,
+        ),
+        title: const Text('Driver Profile Photo', style: TextStyle(fontWeight: FontWeight.w800)),
+        subtitle: const Text('যাত্রী আপনার প্রোফাইল ছবি দেখতে পারবেন।'),
+        trailing: IconButton(
+          tooltip: 'প্রোফাইল ছবি পরিবর্তন',
+          onPressed: uploadingRiderAvatar ? null : uploadRiderAvatar,
+          icon: uploadingRiderAvatar
+              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.photo_camera_outlined),
+        ),
+      ),
+    ),
     if (!online &&
         !loadingRiderHistory &&
         !riderHistory.any((ride) =>
