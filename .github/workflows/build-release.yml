@@ -38,15 +38,15 @@ jobs:
           settings = Path("android/settings.gradle.kts")
           text = settings.read_text()
           if "com.google.gms.google-services" not in text:
-              text, count = re.subn(r"plugins\\s*\\{", 'plugins {\\n    id("com.google.gms.google-services") version "4.4.2" apply false', text, count=1)
+              text, count = re.subn(r"plugins\s*\{", 'plugins {\n    id("com.google.gms.google-services") version "4.4.2" apply false', text, count=1)
               if count != 1: raise SystemExit("Google Services settings plugin setup failed")
               settings.write_text(text)
           app = Path("android/app/build.gradle.kts")
           text = app.read_text()
           if "com.google.gms.google-services" not in text:
-              text, count = re.subn(r"plugins\\s*\\{", 'plugins {\\n    id("com.google.gms.google-services")', text, count=1)
+              text, count = re.subn(r"plugins\s*\{", 'plugins {\n    id("com.google.gms.google-services")', text, count=1)
               if count != 1: raise SystemExit("Google Services app plugin setup failed")
-          if "dimension = \\"rideRole\\"" not in text:
+          if 'dimension = "rideRole"' not in text:
               flavors = '''
               flavorDimensions += "rideRole"
               productFlavors {
@@ -62,7 +62,7 @@ jobs:
                   }
               }
               '''
-              text = text.replace("    buildTypes {", flavors + "\\n    buildTypes {", 1)
+              text = text.replace("    buildTypes {", flavors + "\n    buildTypes {", 1)
           app.write_text(text)
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           m = manifest.read_text().replace('android:label="ride_bd"', 'android:label="@string/app_name"')
@@ -98,7 +98,7 @@ jobs:
                   }
               }
           '''
-          s = s.replace("    buildTypes {", signing + "\\n    buildTypes {", 1)
+          s = s.replace("    buildTypes {", signing + "\n    buildTypes {", 1)
           s = s.replace('''    buildTypes {
         release {''', '''    buildTypes {
         release {
