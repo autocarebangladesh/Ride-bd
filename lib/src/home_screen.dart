@@ -32,8 +32,7 @@ class _RideHomeScreenState extends State<RideHomeScreen> {
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            children: 
-    const RideBdAdBanner(audience: 'driver'),[
+            children: [
               Icon(icon, color: selected
                   ? Theme.of(context).colorScheme.primary
                   : Theme.of(context).colorScheme.onSurfaceVariant),
@@ -78,6 +77,25 @@ class _RideHomeScreenState extends State<RideHomeScreen> {
       ),
     );
   }
+}
+
+class _CustomerProfileStat extends StatelessWidget {
+  const _CustomerProfileStat({required this.icon, required this.value, required this.label});
+  final IconData icon;
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+    decoration: BoxDecoration(color: const Color(0xFFF4EEFF), borderRadius: BorderRadius.circular(15)),
+    child: Column(children: [
+      Icon(icon, color: const Color(0xFF6D28D9), size: 22),
+      const SizedBox(height: 5),
+      Text(value, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+      Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF78658F))),
+    ]),
+  );
 }
 
 class _FareLine extends StatelessWidget {
@@ -1256,64 +1274,92 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
           ]),
         ),
         Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
+          elevation: 2,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(colors: [Color(0xFF32105E), Color(0xFF6D28D9)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                ),
+                child: Row(children: [
+                  Stack(children: [
                     CircleAvatar(
-                      radius: 32,
-                      backgroundColor: const Color(0xFFF0E7FF),
+                      radius: 39,
+                      backgroundColor: Colors.white,
                       backgroundImage: avatarUrl == null ? null : NetworkImage(avatarUrl!),
-                      child: avatarUrl == null ? const Icon(Icons.person, size: 34, color: Color(0xFF6D28D9)) : null,
+                      child: avatarUrl == null ? const Icon(Icons.person, size: 42, color: Color(0xFF6D28D9)) : null,
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('আমার Profile', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
-                          const SizedBox(height: 3),
-                          Text(
-                            'ইমেইল: ${Supabase.instance.client.auth.currentUser?.email ?? '—'}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, color: Color(0xFF78658F)),
-                          ),
-                          const SizedBox(height: 5),
-                          OutlinedButton.icon(
-                            onPressed: uploadingAvatar ? null : pickCustomerAvatar,
-                            icon: const Icon(Icons.photo_camera_outlined),
-                            label: Text(uploadingAvatar ? 'ছবি আপলোড হচ্ছে...' : 'প্রোফাইল ছবি দিন'),
-                          ),
-                        ],
+                    Positioned(
+                      right: 0, bottom: 0,
+                      child: Material(
+                        color: Colors.white, shape: const CircleBorder(),
+                        child: IconButton(
+                          visualDensity: VisualDensity.compact,
+                          tooltip: 'প্রোফাইল ছবি পরিবর্তন',
+                          onPressed: uploadingAvatar ? null : pickCustomerAvatar,
+                          icon: uploadingAvatar
+                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                              : const Icon(Icons.camera_alt, color: Color(0xFF6D28D9), size: 19),
+                        ),
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: profileName,
-                  maxLength: 80,
-                  decoration: const InputDecoration(labelText: 'আপনার নাম', prefixIcon: Icon(Icons.person_outline), border: OutlineInputBorder()),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: profilePhone,
-                  keyboardType: TextInputType.phone,
-                  maxLength: 14,
-                  decoration: const InputDecoration(labelText: 'মোবাইল নম্বর', prefixIcon: Icon(Icons.phone_outlined), border: OutlineInputBorder()),
-                ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton.icon(
+                  ]),
+                  const SizedBox(width: 14),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(profileName.text.trim().isEmpty ? 'Ride BD যাত্রী' : profileName.text.trim(),
+                      maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 5),
+                    Text(profilePhone.text.trim().isEmpty
+                        ? (Supabase.instance.client.auth.currentUser?.email ?? 'আপনার ফোন নম্বর যোগ করুন')
+                        : profilePhone.text.trim(),
+                      maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white70)),
+                      onPressed: uploadingAvatar ? null : pickCustomerAvatar,
+                      icon: const Icon(Icons.photo_camera_outlined, size: 17),
+                      label: Text(uploadingAvatar ? 'ছবি আপলোড হচ্ছে...' : 'ছবি পরিবর্তন'),
+                    ),
+                  ])),
+                ]),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Row(children: [
+                    Expanded(child: _CustomerProfileStat(icon: Icons.directions_car_outlined, value: customerHistory.length.toString(), label: 'মোট Ride')),
+                    const SizedBox(width: 8),
+                    const Expanded(child: _CustomerProfileStat(icon: Icons.payments_outlined, value: 'Cash', label: 'পেমেন্ট')),
+                  ]),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: profileName, maxLength: 80,
+                    decoration: const InputDecoration(labelText: 'আপনার নাম', prefixIcon: Icon(Icons.person_outline), border: OutlineInputBorder(), counterText: ''),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  const SizedBox(height: 9),
+                  TextField(
+                    controller: profilePhone, keyboardType: TextInputType.phone, maxLength: 14,
+                    decoration: const InputDecoration(labelText: 'মোবাইল নম্বর', prefixIcon: Icon(Icons.phone_outlined), border: OutlineInputBorder(), counterText: ''),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  const SizedBox(height: 8),
+                  Align(alignment: Alignment.centerRight, child: FilledButton.icon(
                     onPressed: savingProfile || loadingProfile ? null : saveCustomerProfile,
                     icon: const Icon(Icons.save_outlined),
                     label: Text(savingProfile ? 'সংরক্ষণ হচ্ছে...' : 'Profile সংরক্ষণ'),
-                  ),
-                ),
+                  )),
+                ]),
+              ),
+            ],
+          ),
+        ),
                 const Divider(height: 26),
                 const Text('বন্ধুকে Ride BD-তে আমন্ত্রণ করুন', style: TextStyle(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 6),
