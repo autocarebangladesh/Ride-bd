@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/ridebd-premium-app-experience
+      - fix/ridebd-audit-and-preview
   pull_request:
     branches:
       - main
