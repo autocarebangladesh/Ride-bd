@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:firebase_core/firebase_core.dart';
 
 import 'src/app.dart';
+import 'src/firebase_push_service.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -27,6 +29,13 @@ Future<void> main() async {
     url: 'https://$expectedSupabaseHost',
     anonKey: supabaseAnonKey,
   );
+
+  try {
+    await Firebase.initializeApp();
+    await RideBdPushService.initialize();
+  } catch (_) {
+    // Firebase setup must not block core Ride BD booking/login.
+  }
 
   runApp(const RideBdApp());
 }
