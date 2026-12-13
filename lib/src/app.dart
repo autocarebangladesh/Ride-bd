@@ -10,12 +10,14 @@ class RideBdBrandMark extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) {
+    final isCustomer = rideBdAppRole == 'customer';
+    return Container(
     width: size,
     height: size,
     decoration: BoxDecoration(
-      gradient: const LinearGradient(
-        colors: [Color(0xFF0B55B7), Color(0xFF082D68)],
+      gradient: LinearGradient(
+        colors: isCustomer ? const [Color(0xFF6D28D9), Color(0xFF3B0764)] : const [Color(0xFF0B55B7), Color(0xFF082D68)],
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       ),
@@ -42,6 +44,7 @@ class RideBdBrandMark extends StatelessWidget {
       ],
     ),
   );
+  }
 }
 
 class RideBdApp extends StatelessWidget {
@@ -68,7 +71,7 @@ class RideBdApp extends StatelessWidget {
       ),
       scaffoldBackgroundColor: pageBackground,
       useMaterial3: true,
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: pageBackground, foregroundColor: ink,
         centerTitle: false, elevation: 0, scrolledUnderElevation: 1,
         titleTextStyle: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: ink),
