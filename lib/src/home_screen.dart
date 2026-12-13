@@ -827,12 +827,19 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     try {
       final userId = Supabase.instance.client.auth.currentUser?.id;
       if (userId == null) return;
+      final user = Supabase.instance.client.auth.currentUser;
       final row = await Supabase.instance.client.from('rbd_profiles')
           .select('full_name, phone, avatar_path').eq('id', userId).maybeSingle();
-      if (row != null && mounted) {
-        profileName.text = row['full_name']?.toString() ?? '';
-        profilePhone.text = row['phone']?.toString() ?? '';
-        final path = row['avatar_path']?.toString();
+      if (mounted) {
+        profileName.text = row?['full_name']?.toString()
+            ?? user?.userMetadata?['full_name']?.toString()
+            ?? user?.userMetadata?['name']?.toString()
+            ?? '';
+        profilePhone.text = row?['phone']?.toString()
+            ?? user?.phone
+            ?? user?.userMetadata?['phone']?.toString()
+            ?? '';
+        final path = row?['avatar_path']?.toString();
         if (path != null && path.isNotEmpty) {
           final signed = await Supabase.instance.client.storage
               .from('rbd-profile-photos').createSignedUrl(path, 3600);
@@ -1118,6 +1125,13 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text('আমার Profile', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                          const SizedBox(height: 3),
+                          Text(
+                            'ইমেইল: ${Supabase.instance.client.auth.currentUser?.email ?? '—'}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12, color: Color(0xFF687A74)),
+                          ),
                           const SizedBox(height: 5),
                           OutlinedButton.icon(
                             onPressed: uploadingAvatar ? null : pickCustomerAvatar,
