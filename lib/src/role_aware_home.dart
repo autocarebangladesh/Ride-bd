@@ -167,26 +167,54 @@ class _WorkspaceShellState extends State<_WorkspaceShell> {
     final safeIndex = index.clamp(0, widget.pages.length - 1);
     return Scaffold(
     appBar: AppBar(
-      title: Text(rideBdAppRole == 'admin'
-          ? 'Ride BD Admin'
-          : rideBdAppRole == 'driver'
-          ? 'Ride BD সম্মানিত ড্রাইভার'
-          : safeIndex == 0
-              ? 'Ride BD – সম্মানিত যাত্রী'
-              : widget.destinations[safeIndex].label == 'সম্মানিত ড্রাইভার'
-                  ? 'Ride BD সম্মানিত ড্রাইভার'
-                  : 'Ride BD Admin'),
+      toolbarHeight: 68,
+      titleSpacing: 16,
+      title: Row(children: [
+        Container(
+          width: 42, height: 42,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: rideBdAppRole == 'customer'
+                  ? const [Color(0xFF6D28D9), Color(0xFF3B0764)]
+                  : const [Color(0xFF155EEF), Color(0xFF082D68)],
+              begin: Alignment.topLeft, end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: const Icon(Icons.route_rounded, color: Colors.white, size: 25),
+        ),
+        const SizedBox(width: 11),
+        Expanded(child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(rideBdAppRole == 'admin'
+                ? 'Ride BD Admin'
+                : rideBdAppRole == 'driver'
+                    ? 'Ride BD Driver'
+                    : safeIndex == 0
+                        ? 'Ride BD'
+                        : widget.destinations[safeIndex].label == 'সম্মানিত ড্রাইভার'
+                            ? 'Ride BD Driver' : 'Ride BD Admin',
+              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+            Text(rideBdAppRole == 'driver' ? 'সম্মানিত ড্রাইভার' :
+                rideBdAppRole == 'admin' ? 'Admin Dashboard' : 'সম্মানিত যাত্রী',
+              style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          ],
+        )),
+      ]),
       actions: [
         IconButton(
           tooltip: 'অনুমতি আবার যাচাই',
           onPressed: widget.onRefreshRoles,
-          icon: const Icon(Icons.refresh),
+          icon: const Icon(Icons.refresh_rounded),
         ),
         IconButton(
           tooltip: 'লগআউট',
           onPressed: () => Supabase.instance.client.auth.signOut(),
-          icon: const Icon(Icons.logout),
+          icon: const Icon(Icons.logout_rounded),
         ),
+        const SizedBox(width: 4),
       ],
     ),
     body: Column(children: [
@@ -213,13 +241,24 @@ class _WorkspaceShellState extends State<_WorkspaceShell> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          IconTheme(
-                            data: IconThemeData(
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            padding: const EdgeInsets.symmetric(horizontal: 19, vertical: 5),
+                            decoration: BoxDecoration(
                               color: selected
-                                  ? Theme.of(context).colorScheme.primary
-                                  : Theme.of(context).colorScheme.onSurfaceVariant,
+                                  ? Theme.of(context).colorScheme.primary.withValues(alpha: .12)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(22),
                             ),
-                            child: destination.icon,
+                            child: IconTheme(
+                              data: IconThemeData(
+                                color: selected
+                                    ? Theme.of(context).colorScheme.primary
+                                    : Theme.of(context).colorScheme.onSurfaceVariant,
+                                size: 23,
+                              ),
+                              child: destination.icon,
+                            ),
                           ),
                           const SizedBox(height: 3),
                           Text(
@@ -227,8 +266,8 @@ class _WorkspaceShellState extends State<_WorkspaceShell> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                              fontSize: 10,
+                              fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
                               color: selected
                                   ? Theme.of(context).colorScheme.primary
                                   : Theme.of(context).colorScheme.onSurfaceVariant,
