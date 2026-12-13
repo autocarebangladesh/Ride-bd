@@ -594,6 +594,79 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     }
   }
 
+  Future<void> rateCompletedRide(Map ride) async {
+    final rideId = ride['ride_id']?.toString();
+    final riderId = ride['rider_user_id']?.toString();
+    final customerId = Supabase.instance.client.auth.currentUser?.id;
+    if (rideId == null || riderId == null || customerId == null) {
+      setState(() => result = 'এই যাত্রার রেটিং দেওয়া যাচ্ছে না।');
+      return;
+    }
+    final review = TextEditingController();
+    var rating = 5;
+    final submitted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('যাত্রার অভিজ্ঞতা জানান'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('ড্রাইভারকে ১ থেকে ৫ স্টার দিন'),
+              const SizedBox(height: 8),
+              Wrap(
+                alignment: WrapAlignment.center,
+                children: List.generate(5, (index) => IconButton(
+                  tooltip: '${index + 1} স্টার',
+                  onPressed: () => setDialogState(() => rating = index + 1),
+                  icon: Icon(index < rating ? Icons.star : Icons.star_border, color: Colors.amber, size: 30),
+                )),
+              ),
+              TextField(
+                controller: review,
+                maxLines: 3,
+                maxLength: 300,
+                decoration: const InputDecoration(
+                  labelText: 'মতামত (ঐচ্ছিক)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('পরে')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('জমা দিন')),
+          ],
+        ),
+      ),
+    );
+    if (submitted != true) {
+      review.dispose();
+      return;
+    }
+    try {
+      final db = Supabase.instance.client;
+      final existing = await db.from('rbd_ratings').select('id')
+          .eq('ride_id', rideId).eq('customer_user_id', customerId).maybeSingle();
+      if (existing != null) {
+        if (mounted) setState(() => result = 'এই যাত্রার রেটিং আগেই দেওয়া হয়েছে।');
+        return;
+      }
+      await db.from('rbd_ratings').insert({
+        'ride_id': rideId,
+        'customer_user_id': customerId,
+        'rider_user_id': riderId,
+        'rating': rating,
+        'review': review.text.trim().isEmpty ? null : review.text.trim(),
+      });
+      if (mounted) setState(() => result = 'আপনার রেটিং সফলভাবে জমা হয়েছে। ধন্যবাদ!');
+    } catch (e) {
+      if (mounted) setState(() => result = 'রেটিং জমা হয়নি: $e');
+    } finally {
+      review.dispose();
+    }
+  }
+
   Future<void> loadCustomerNotifications() async {
     setState(() => loadingNotifications = true);
     try {
@@ -915,13 +988,24 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
             leading: Icon(ride['vehicle_type'] == 'car' ? Icons.directions_car : Icons.two_wheeler),
             title: Text('${ride['pickup_address']} → ${ride['destination_address']}', maxLines: 2, overflow: TextOverflow.ellipsis),
             subtitle: Text('Status: ${ride['ride_status']} · ৳${ride['final_fare'] ?? ride['estimated_fare'] ?? '—'}'),
-            trailing: IconButton(
-              tooltip: 'এই Ride ট্র্যাক করুন',
-              icon: const Icon(Icons.gps_fixed),
-              onPressed: () {
-                trackingRideId.text = ride['ride_id'].toString();
-                startRideTracking();
-              },
+            trailing: Wrap(
+              spacing: 0,
+              children: [
+                IconButton(
+                  tooltip: 'এই Ride ট্র্যাক করুন',
+                  icon: const Icon(Icons.gps_fixed),
+                  onPressed: () {
+                    trackingRideId.text = ride['ride_id'].toString();
+                    startRideTracking();
+                  },
+                ),
+                if (ride['ride_status'] == 'completed' && ride['rider_user_id'] != null)
+                  IconButton(
+                    tooltip: 'ড্রাইভারকে রেটিং দিন',
+                    icon: const Icon(Icons.star_rate_rounded, color: Colors.amber),
+                    onPressed: () => rateCompletedRide(Map<String, dynamic>.from(ride as Map)),
+                  ),
+              ],
             ),
           ),
         )),
