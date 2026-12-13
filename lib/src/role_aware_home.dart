@@ -99,12 +99,14 @@ class _RoleAwareHomeScreenState extends State<RoleAwareHomeScreen> {
         body: Center(child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(rideBdAppRole == 'driver' ? Icons.two_wheeler : Icons.directions_car,
+            Icon(rideBdAppRole == 'driver' ? Icons.two_wheeler : rideBdAppRole == 'admin' ? Icons.admin_panel_settings : Icons.directions_car,
                 size: 56, color: Theme.of(context).colorScheme.primary),
             const SizedBox(height: 16),
             Text(rideBdAppRole == 'driver'
                 ? 'আপনার Driver অ্যাকাউন্ট এখনো অনুমোদিত হয়নি।'
-                : 'আপনার Customer অ্যাকাউন্টে প্রবেশের অনুমতি পাওয়া যায়নি।',
+                : rideBdAppRole == 'admin'
+                    ? 'এই অ্যাকাউন্টে Admin অনুমতি নেই।'
+                    : 'আপনার Customer অ্যাকাউন্টে প্রবেশের অনুমতি পাওয়া যায়নি.',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
