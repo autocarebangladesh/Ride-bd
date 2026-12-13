@@ -3,7 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class RideApi {
   static final _db = Supabase.instance.client;
 
-  static Future<String> createRide({
+  static Future<Map<String, dynamic>> createRide({
     required String vehicleType,
     required String pickup,
     required String destination,
@@ -11,20 +11,20 @@ class RideApi {
     required double pickupLng,
     required double destinationLat,
     required double destinationLng,
-    double estimatedMinutes = 0,
   }) async {
-    final result = await _db.rpc('rbd_create_ride', params: {
-      'p_vehicle_type': vehicleType,
-      'p_pickup_address': pickup,
-      'p_destination_address': destination,
-      'p_pickup_lat': pickupLat,
-      'p_pickup_lng': pickupLng,
-      'p_destination_lat': destinationLat,
-      'p_destination_lng': destinationLng,
-      'p_payment_method': 'cash',
-      'p_estimated_minutes': estimatedMinutes,
+    final response = await _db.functions.invoke('create-ride', body: {
+      'vehicle_type': vehicleType,
+      'pickup_address': pickup,
+      'destination_address': destination,
+      'pickup_lat': pickupLat,
+      'pickup_lng': pickupLng,
+      'destination_lat': destinationLat,
+      'destination_lng': destinationLng,
     });
-    return result.toString();
+    if (response.status < 200 || response.status >= 300) {
+      throw Exception('Booking service failed: ${response.data}');
+    }
+    return Map<String, dynamic>.from(response.data as Map);
   }
 
   static Future<void> updateRiderLocation(double lat, double lng) async {
