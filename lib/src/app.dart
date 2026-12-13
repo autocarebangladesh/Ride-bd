@@ -49,23 +49,29 @@ class RideBdApp extends StatelessWidget {
   final bool configurationMissing;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) {
+    final isCustomer = rideBdAppRole == 'customer';
+    final primary = isCustomer ? const Color(0xFF6D28D9) : const Color(0xFF155EEF);
+    final secondary = isCustomer ? const Color(0xFFEC4899) : const Color(0xFFFF8A34);
+    final pageBackground = isCustomer ? const Color(0xFFFAF7FF) : const Color(0xFFF5F7FB);
+    final ink = isCustomer ? const Color(0xFF32105E) : const Color(0xFF172B4D);
+    return MaterialApp(
     title: rideBdAppRole == 'admin' ? 'Ride BD Admin' : rideBdAppRole == 'driver' ? 'Ride BD সম্মানিত ড্রাইভার' : 'Ride BD – সম্মানিত যাত্রী',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF155EEF),
-        primary: const Color(0xFF155EEF),
-        secondary: const Color(0xFFFF8A34),
+        seedColor: primary,
+        primary: primary,
+        secondary: secondary,
         surface: Colors.white,
         brightness: Brightness.light,
       ),
-      scaffoldBackgroundColor: const Color(0xFFF5F7FB),
+      scaffoldBackgroundColor: pageBackground,
       useMaterial3: true,
       appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFFF5F7FB), foregroundColor: Color(0xFF172B4D),
+        backgroundColor: pageBackground, foregroundColor: ink,
         centerTitle: false, elevation: 0, scrolledUnderElevation: 1,
-        titleTextStyle: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: Color(0xFF172B4D)),
+        titleTextStyle: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: ink),
       ),
       cardTheme: CardThemeData(
         color: Colors.white, elevation: 2, shadowColor: Color(0x14172B4D),
@@ -77,24 +83,25 @@ class RideBdApp extends StatelessWidget {
         contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 17),
         border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(17)), borderSide: BorderSide(color: Color(0xFFE3E9F2))),
         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(17)), borderSide: BorderSide(color: Color(0xFFE3E9F2))),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(17)), borderSide: BorderSide(color: Color(0xFF155EEF), width: 1.8)),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(17)), borderSide: BorderSide(color: primary, width: 1.8)),
       ),
       filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
-        backgroundColor: Color(0xFF155EEF), foregroundColor: Colors.white,
+        backgroundColor: primary, foregroundColor: Colors.white,
         minimumSize: Size(52, 54), shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(17))),
         textStyle: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
       )),
       outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(
-        foregroundColor: Color(0xFF155EEF), minimumSize: Size(48, 50),
+        foregroundColor: primary, minimumSize: Size(48, 50),
         side: BorderSide(color: Color(0xFFD5DFF0)),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
       )),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: Colors.white, indicatorColor: Color(0xFFE7EEFF),
+        backgroundColor: Colors.white, indicatorColor: isCustomer ? Color(0xFFF0E7FF) : Color(0xFFE7EEFF),
       ),
     ),
     home: configurationMissing ? const _ConfigurationScreen() : const _SessionRouter(),
-  );
+    );
+  }
 }
 
 class _LoginVehicleBadge extends StatelessWidget {
@@ -253,14 +260,14 @@ class _LoginScreenState extends State<_LoginScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Row(mainAxisSize: MainAxisSize.min, children: [
-      Container(width: 38, height: 38, decoration: BoxDecoration(color: const Color(0xFF155EEF), borderRadius: BorderRadius.circular(13)), child: const RideBdBrandMark(size: 38)),
+      Container(width: 38, height: 38, decoration: BoxDecoration(color: rideBdAppRole == 'customer' ? const Color(0xFF6D28D9) : const Color(0xFF155EEF), borderRadius: BorderRadius.circular(13)), child: const RideBdBrandMark(size: 38)),
       const SizedBox(width: 10), const Text('Ride BD'),
     ])),
     body: ListView(padding: const EdgeInsets.all(24), children: [
       Container(
         padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [Color(0xFF123B82), Color(0xFF155EEF)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+          gradient: LinearGradient(colors: rideBdAppRole == 'customer' ? const [Color(0xFF3B0764), Color(0xFF7C3AED), Color(0xFFB45CF4)] : const [Color(0xFF123B82), Color(0xFF155EEF)], begin: Alignment.topLeft, end: Alignment.bottomRight),
           borderRadius: BorderRadius.circular(26),
         ),
         child: Column(children: [
