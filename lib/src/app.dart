@@ -13,29 +13,29 @@ class RideBdBrandMark extends StatelessWidget {
     height: size,
     decoration: BoxDecoration(
       gradient: const LinearGradient(
-        colors: [Color(0xFF0AB581), Color(0xFF075B45)],
+        colors: [Color(0xFF0B55B7), Color(0xFF082D68)],
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       ),
       borderRadius: BorderRadius.circular(size * .30),
-      border: Border.all(color: Colors.white.withValues(alpha: .35), width: 1.2),
+      border: Border.all(color: Colors.white.withValues(alpha: .40), width: 1.2),
       boxShadow: [
-        BoxShadow(color: const Color(0xFF075B45).withValues(alpha: .22), blurRadius: size * .18, offset: Offset(0, size * .08)),
+        BoxShadow(color: const Color(0xFF082D68).withValues(alpha: .22), blurRadius: size * .18, offset: Offset(0, size * .08)),
       ],
     ),
     child: Stack(
       alignment: Alignment.center,
       children: [
-        Icon(Icons.route_rounded, color: Colors.white, size: size * .64),
+        Icon(Icons.route_rounded, color: Colors.white, size: size * .66),
         Positioned(
+          top: size * .035,
           right: size * .10,
+          child: Icon(Icons.location_on_rounded, color: const Color(0xFFE5252A), size: size * .43),
+        ),
+        Positioned(
+          left: size * .10,
           bottom: size * .08,
-          child: Container(
-            width: size * .30,
-            height: size * .30,
-            decoration: BoxDecoration(color: const Color(0xFFFFD166), shape: BoxShape.circle, border: Border.all(color: const Color(0xFF075B45), width: 1.4)),
-            child: Icon(Icons.arrow_forward_rounded, color: const Color(0xFF123B32), size: size * .19),
-          ),
+          child: Icon(Icons.directions_car_filled_rounded, color: Colors.white, size: size * .30),
         ),
       ],
     ),
@@ -48,7 +48,7 @@ class RideBdApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Ride BD',
+    title: 'Ride BD – সম্মানিত যাত্রী',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF087F5B), brightness: Brightness.light),
