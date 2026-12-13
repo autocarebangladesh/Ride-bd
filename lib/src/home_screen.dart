@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -57,6 +60,11 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
   bool loading = false;
   bool locating = false;
   String result = '';
+  List<LatLng> routePoints = [];
+  double? routeKm;
+  int? routeMinutes;
+  bool resolvingAddress = false;
+  bool loadingRoute = false;
 
   @override
   void dispose() {
@@ -65,19 +73,105 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     super.dispose();
   }
 
-  void choosePoint(LatLng point) {
+  Future<void> choosePoint(LatLng point) async {
+    final isPickup = selectingPickup;
     setState(() {
-      if (selectingPickup) {
+      if (isPickup) {
         pickupPoint = point;
-        if (pickup.text.trim().isEmpty) pickup.text = 'ম্যাপে নির্বাচিত Pickup';
+        pickup.text = 'ঠিকানা খোঁজা হচ্ছে...';
         result = 'Pickup স্থান নির্বাচন হয়েছে। এখন Destination নির্বাচন করুন।';
         selectingPickup = false;
       } else {
         destinationPoint = point;
-        if (destination.text.trim().isEmpty) destination.text = 'ম্যাপে নির্বাচিত Destination';
-        result = 'Destination নির্বাচন হয়েছে। বুকিংয়ের জন্য প্রস্তুত।';
+        destination.text = 'ঠিকানা খোঁজা হচ্ছে...';
+        result = 'Destination নির্বাচন হয়েছে।';
       }
+      routePoints = [];
+      routeKm = null;
+      routeMinutes = null;
     });
+    await resolveAddress(point, isPickup);
+    if (!isPickup && pickupPoint != null && destinationPoint != null) {
+      await loadRoadRoute(pickupPoint!, destinationPoint!);
+    }
+  }
+
+  Future<void> resolveAddress(LatLng point, bool isPickup) async {
+    if (mounted) setState(() => resolvingAddress = true);
+    try {
+      final uri = Uri.https('nominatim.openstreetmap.org', '/reverse', {
+        'format': 'jsonv2',
+        'lat': point.latitude.toString(),
+        'lon': point.longitude.toString(),
+        'zoom': '18',
+        'addressdetails': '1',
+      });
+      final response = await http.get(uri, headers: {
+        'User-Agent': 'RideBD/1.0 (Bangladesh ride booking app)',
+        'Accept-Language': 'bn,en',
+      }).timeout(const Duration(seconds: 12));
+      if (response.statusCode != 200) throw Exception('ঠিকানা পাওয়া যায়নি');
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final address = (data['display_name'] as String?)?.trim();
+      if (mounted && address != null && address.isNotEmpty) {
+        setState(() {
+          if (isPickup) {
+            if (pickupPoint == point) pickup.text = address;
+          } else {
+            if (destinationPoint == point) destination.text = address;
+          }
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() {
+        if (isPickup && pickupPoint == point && pickup.text == 'ঠিকানা খোঁজা হচ্ছে...') {
+          pickup.text = 'ম্যাপে নির্বাচিত Pickup';
+        }
+        if (!isPickup && destinationPoint == point && destination.text == 'ঠিকানা খোঁজা হচ্ছে...') {
+          destination.text = 'ম্যাপে নির্বাচিত Destination';
+        }
+      });
+    } finally {
+      if (mounted) setState(() => resolvingAddress = false);
+    }
+  }
+
+  Future<void> loadRoadRoute(LatLng from, LatLng to) async {
+    setState(() => loadingRoute = true);
+    try {
+      final path = '/route/v1/driving/${from.longitude},${from.latitude};${to.longitude},${to.latitude}';
+      final uri = Uri.https('router.project-osrm.org', path, {
+        'overview': 'full',
+        'geometries': 'geojson',
+        'steps': 'false',
+      });
+      final response = await http.get(uri).timeout(const Duration(seconds: 15));
+      if (response.statusCode != 200) throw Exception('Route পাওয়া যায়নি');
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final routes = data['routes'] as List<dynamic>;
+      if (routes.isEmpty) throw Exception('Route পাওয়া যায়নি');
+      final route = routes.first as Map<String, dynamic>;
+      final geometry = route['geometry'] as Map<String, dynamic>;
+      final coordinates = geometry['coordinates'] as List<dynamic>;
+      final points = coordinates.map((item) {
+        final pair = item as List<dynamic>;
+        return LatLng((pair[1] as num).toDouble(), (pair[0] as num).toDouble());
+      }).toList();
+      if (!mounted) return;
+      setState(() {
+        routePoints = points;
+        routeKm = (route['distance'] as num).toDouble() / 1000;
+        routeMinutes = ((route['duration'] as num).toDouble() / 60).ceil();
+      });
+    } catch (_) {
+      if (mounted) setState(() {
+        routePoints = [];
+        routeKm = null;
+        routeMinutes = null;
+      });
+    } finally {
+      if (mounted) setState(() => loadingRoute = false);
+    }
   }
 
   Future<void> useCurrentLocation() async {
@@ -248,6 +342,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
                   urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                   userAgentPackageName: 'com.ridebd.app',
                 ),
+                if (routePoints.isNotEmpty) PolylineLayer(polylines: [Polyline(points: routePoints, strokeWidth: 4, color: Colors.blue)]),
                 MarkerLayer(markers: markers),
                 RichAttributionWidget(
                   attributions: [TextSourceAttribution('© OpenStreetMap contributors')],
@@ -257,7 +352,11 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
           ),
         ),
         const SizedBox(height: 8),
-        const Text('ম্যাপে ট্যাপ করে নির্বাচিত জায়গা বসান। সবুজ পিন = Pickup, লাল পিন = Destination।'),
+        const Text('ম্যাপে ট্যাপ করে জায়গা নির্বাচন করুন। ঠিকানা স্বয়ংক্রিয়ভাবে খোঁজা হবে। সবুজ পিন = Pickup, লাল পিন = Destination।'),
+        if (resolvingAddress) const Padding(padding: EdgeInsets.only(top: 6), child: LinearProgressIndicator()),
+        if (loadingRoute) const Padding(padding: EdgeInsets.only(top: 6), child: LinearProgressIndicator()),
+        if (routeKm != null && routeMinutes != null)
+          Card(child: ListTile(leading: const Icon(Icons.route), title: Text('আনুমানিক রাস্তার দূরত্ব: ${routeKm!.toStringAsFixed(1)} কিমি'), subtitle: Text('আনুমানিক সময়: ${routeMinutes!} মিনিট। ট্রাফিক ও বাস্তব রাস্তার কারণে পরিবর্তিত হতে পারে।'))),
         const SizedBox(height: 8),
         Card(
           child: Padding(
