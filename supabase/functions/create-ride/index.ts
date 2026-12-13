@@ -167,7 +167,7 @@ Deno.serve(async (req: Request) => {
       if (nearbyIds.length) {
         await fetch(`${url}/functions/v1/send-push`, {
           method: "POST",
-          headers: { "Authorization": `Bearer ${serviceKey}`, "Content-Type": "application/json" },
+          headers: { "apikey": serviceKey, "Content-Type": "application/json" },
           body: JSON.stringify({
             user_ids: nearbyIds,
             title: "নতুন Ride Request",
