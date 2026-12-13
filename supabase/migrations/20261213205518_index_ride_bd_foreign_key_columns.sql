@@ -1,0 +1,12 @@
+CREATE INDEX IF NOT EXISTS rbd_ad_campaigns_created_by_idx ON public.rbd_ad_campaigns(created_by);
+CREATE INDEX IF NOT EXISTS rbd_commission_remittances_reviewed_by_idx ON public.rbd_commission_remittances(reviewed_by);
+CREATE INDEX IF NOT EXISTS rbd_ratings_customer_user_id_idx ON public.rbd_ratings(customer_user_id);
+CREATE INDEX IF NOT EXISTS rbd_ratings_rider_user_id_idx ON public.rbd_ratings(rider_user_id);
+CREATE INDEX IF NOT EXISTS rbd_referrals_referrer_user_id_idx ON public.rbd_referrals(referrer_user_id);
+CREATE INDEX IF NOT EXISTS rbd_reward_ledger_reviewed_by_idx ON public.rbd_reward_ledger(reviewed_by);
+CREATE INDEX IF NOT EXISTS rbd_reward_ledger_ride_id_idx ON public.rbd_reward_ledger(ride_id);
+CREATE INDEX IF NOT EXISTS rbd_ride_locations_rider_user_id_idx ON public.rbd_ride_locations(rider_user_id);
+CREATE INDEX IF NOT EXISTS rbd_sos_alerts_ride_id_idx ON public.rbd_sos_alerts(ride_id);
+CREATE INDEX IF NOT EXISTS rbd_sos_alerts_user_id_idx ON public.rbd_sos_alerts(user_id);
+CREATE INDEX IF NOT EXISTS rbd_support_tickets_user_id_idx ON public.rbd_support_tickets(user_id);
+CREATE INDEX IF NOT EXISTS rbd_vehicles_user_id_idx ON public.rbd_vehicles(user_id);
