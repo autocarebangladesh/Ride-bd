@@ -138,6 +138,45 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
   bool savingSavedPlace = false;
   bool dataSaverMode = false;
   bool savingSafetySettings = false;
+  final referralCodeController = TextEditingController();
+  final referralApplyController = TextEditingController();
+  bool referralLoading = false;
+  String? myReferralCode;
+
+  Future<void> loadMyReferralCode() async {
+    try {
+      final code = await Supabase.instance.client.rpc('rbd_create_referral_code_v1');
+      if (mounted) setState(() => myReferralCode = code?.toString());
+    } catch (e) {
+      if (mounted) setState(() => result = 'Referral Code পাওয়া যায়নি: $e');
+    }
+  }
+
+  Future<void> applyReferralCode() async {
+    final code = referralApplyController.text.trim().toUpperCase();
+    if (code.isEmpty) {
+      setState(() => result = 'বন্ধুর Referral Code লিখুন।');
+      return;
+    }
+    setState(() => referralLoading = true);
+    try {
+      final id = await Supabase.instance.client.rpc(
+        'rbd_use_referral_code_v1',
+        params: {'p_code': code},
+      );
+      if (mounted) {
+        setState(() {
+          referralApplyController.clear();
+          result = 'Referral Code গ্রহণ করা হয়েছে। Referral ID: $id';
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => result = 'Referral Code ব্যবহার করা যায়নি: $e');
+    } finally {
+      if (mounted) setState(() => referralLoading = false);
+    }
+  }
+
   final trustedContactName = TextEditingController();
   final trustedContactPhone = TextEditingController();
 
@@ -255,6 +294,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
       loadSupportTickets();
       loadCustomerProfile();
       loadSavedPlaces();
+      loadMyReferralCode();
     });
   }
 
@@ -393,6 +433,8 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     profilePhone.dispose();
     trustedContactName.dispose();
     trustedContactPhone.dispose();
+    referralCodeController.dispose();
+    referralApplyController.dispose();
     trackingTimer?.cancel();
     placeSearchTimer?.cancel();
     super.dispose();
@@ -1247,6 +1289,43 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
                     onPressed: savingProfile || loadingProfile ? null : saveCustomerProfile,
                     icon: const Icon(Icons.save_outlined),
                     label: Text(savingProfile ? 'সংরক্ষণ হচ্ছে...' : 'Profile সংরক্ষণ'),
+                  ),
+                ),
+                const Divider(height: 26),
+                const Text('বন্ধুকে Ride BD-তে আমন্ত্রণ করুন', style: TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                if (myReferralCode != null)
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.card_giftcard, color: Color(0xFF6D28D9)),
+                      title: Text('আপনার Referral Code: $myReferralCode', style: const TextStyle(fontWeight: FontWeight.w800)),
+                      subtitle: const Text('বন্ধুকে কোডটি দিন। পুরস্কার প্রযোজ্য হলে Admin নিয়ম অনুযায়ী যাচাই করবেন।'),
+                      trailing: IconButton(
+                        tooltip: 'কপি করুন',
+                        icon: const Icon(Icons.copy),
+                        onPressed: () async {
+                          await Clipboard.setData(ClipboardData(text: myReferralCode!));
+                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Referral Code কপি হয়েছে।')));
+                        },
+                      ),
+                    ),
+                  ),
+                OutlinedButton.icon(
+                  onPressed: referralLoading ? null : loadMyReferralCode,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('আমার Referral Code দেখুন'),
+                ),
+                TextField(
+                  controller: referralApplyController,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: const InputDecoration(labelText: 'বন্ধুর Referral Code', border: OutlineInputBorder(), prefixIcon: Icon(Icons.redeem)),
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton.icon(
+                    onPressed: referralLoading ? null : applyReferralCode,
+                    icon: const Icon(Icons.card_giftcard),
+                    label: Text(referralLoading ? 'যাচাই হচ্ছে...' : 'Referral Code ব্যবহার করুন'),
                   ),
                 ),
                 const Divider(height: 26),
