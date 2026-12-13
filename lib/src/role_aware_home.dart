@@ -4,6 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'home_screen.dart';
 import 'ride_api.dart';
 
+const rideBdAppRole = String.fromEnvironment('RIDE_BD_APP_ROLE', defaultValue: 'combined');
+
 /// Hides privileged navigation unless the backend confirms the signed-in role.
 /// Backend RPC authorization remains the source of truth.
 class RoleAwareHomeScreen extends StatefulWidget {
@@ -67,17 +69,57 @@ class _RoleAwareHomeScreenState extends State<RoleAwareHomeScreen> {
       );
     }
 
-    final tabs = <Widget>[const CustomerBookingPanel()];
-    final destinations = <NavigationDestination>[
-      const NavigationDestination(icon: Icon(Icons.directions_car), label: 'সম্মানিত যাত্রী'),
-    ];
-    if (canRide) {
-      tabs.add(const RiderPanel());
-      destinations.add(const NavigationDestination(icon: Icon(Icons.two_wheeler), label: 'সম্মানিত ড্রাইভার'));
+    final tabs = <Widget>[];
+    final destinations = <NavigationDestination>[];
+
+    if (rideBdAppRole != 'driver') {
+      tabs.add(const CustomerBookingPanel());
+      destinations.add(const NavigationDestination(
+        icon: Icon(Icons.directions_car), label: 'সম্মানিত যাত্রী'));
     }
-    if (canAdmin) {
+    if (rideBdAppRole != 'customer' && canRide) {
+      tabs.add(const RiderPanel());
+      destinations.add(const NavigationDestination(
+        icon: Icon(Icons.two_wheeler), label: 'সম্মানিত ড্রাইভার'));
+    }
+    if (rideBdAppRole == 'combined' && canAdmin) {
       tabs.add(const AdminPanel());
-      destinations.add(const NavigationDestination(icon: Icon(Icons.admin_panel_settings), label: 'Admin'));
+      destinations.add(const NavigationDestination(
+        icon: Icon(Icons.admin_panel_settings), label: 'Admin'));
+    }
+    if (tabs.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(title: Text(rideBdAppRole == 'driver'
+            ? 'Ride BD সম্মানিত ড্রাইভার'
+            : 'Ride BD – সম্মানিত যাত্রী')),
+        body: Center(child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(rideBdAppRole == 'driver' ? Icons.two_wheeler : Icons.directions_car,
+                size: 56, color: Theme.of(context).colorScheme.primary),
+            const SizedBox(height: 16),
+            Text(rideBdAppRole == 'driver'
+                ? 'আপনার Driver অ্যাকাউন্ট এখনো অনুমোদিত হয়নি।'
+                : 'আপনার Customer অ্যাকাউন্টে প্রবেশের অনুমতি পাওয়া যায়নি।',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            const Text('অনুগ্রহ করে Ride BD Support-এর সঙ্গে যোগাযোগ করুন।',
+                textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: _detectRoles,
+              icon: const Icon(Icons.refresh),
+              label: const Text('আবার যাচাই করুন'),
+            ),
+            TextButton.icon(
+              onPressed: () => Supabase.instance.client.auth.signOut(),
+              icon: const Icon(Icons.logout),
+              label: const Text('লগআউট'),
+            ),
+          ]),
+        )),
+      );
     }
 
     return _WorkspaceShell(
