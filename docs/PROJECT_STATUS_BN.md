@@ -34,7 +34,7 @@
 ## Build status
 - [x] Web Build succeeded for commit 7976423bc83cdbbfa2c7f97cd11b1a946ecea776
 - [x] GitHub Pages deployment succeeded
-- [ ] Android debug APK workflow was still in progress at last poll; artifact not yet confirmed
+- [x] Android debug APK build succeeded for commit 7976423bc83cdbbfa2c7f97cd11b1a946ecea776; testing artifact available until 20-12-2026
 - [ ] Signed production APK/AAB not built
 
 ## Database / security observations
