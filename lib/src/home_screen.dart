@@ -96,8 +96,10 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     ) / 1000;
     final base = (fare['base_fare'] as num).toDouble();
     final perKm = (fare['per_km'] as num).toDouble();
+    final perMinute = (fare['per_minute'] as num).toDouble();
+    final minutes = (routeMinutes ?? 0).toDouble();
     final minimum = (fare['minimum_fare'] as num).toDouble();
-    return (base + perKm * distanceKm).clamp(minimum, double.infinity).toDouble();
+    return (base + perKm * distanceKm + perMinute * minutes).clamp(minimum, double.infinity).toDouble();
   }
 
   @override
@@ -266,6 +268,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
         pickupLng: p.longitude,
         destinationLat: d.latitude,
         destinationLng: d.longitude,
+        estimatedMinutes: (routeMinutes ?? 0).toDouble(),
       );
       if (mounted) setState(() => result = 'বুকিং অনুরোধ তৈরি হয়েছে। Ride ID: $id');
     } catch (e) {
