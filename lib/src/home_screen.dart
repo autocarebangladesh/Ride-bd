@@ -487,7 +487,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
       child: Column(
         children: items.map((place) => ListTile(
           dense: true,
-          leading: const Icon(Icons.location_on_outlined, color: Color(0xFF087F5B)),
+          leading: const Icon(Icons.location_on_outlined, color: Color(0xFF6D28D9)),
           title: Text(placeTitle(place), maxLines: 1, overflow: TextOverflow.ellipsis),
           subtitle: Text(place['display_name']?.toString() ?? '',
             maxLines: 2, overflow: TextOverflow.ellipsis),
@@ -1055,14 +1055,14 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
             decoration: BoxDecoration(
               color: Colors.white,
               shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFF087F5B), width: 3),
+              border: Border.all(color: const Color(0xFF6D28D9), width: 3),
               boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 8)],
             ),
             child: Icon(
               trackedRide?['vehicle_type']?.toString() == 'car'
                   ? Icons.directions_car_filled
                   : Icons.two_wheeler,
-              color: const Color(0xFF087F5B),
+              color: const Color(0xFF6D28D9),
               size: 30,
             ),
           ),
@@ -1072,7 +1072,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
           point: pickupPoint!,
           width: 44,
           height: 48,
-          child: const Icon(Icons.location_pin, color: Colors.green, size: 42),
+          child: const Icon(Icons.location_pin, color: const Color(0xFF7C3AED), size: 42),
         ),
       if (destinationPoint != null)
         Marker(
@@ -1089,9 +1089,9 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [Color(0xFF123B82), Color(0xFF155EEF)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+            gradient: const LinearGradient(colors: [Color(0xFF32105E), Color(0xFF6D28D9), Color(0xFFB45CF4)], begin: Alignment.topLeft, end: Alignment.bottomRight),
             borderRadius: BorderRadius.circular(24),
-            boxShadow: const [BoxShadow(color: Color(0x22155EEF), blurRadius: 18, offset: Offset(0, 8))],
+            boxShadow: const [BoxShadow(color: Color(0x227C3AED), blurRadius: 18, offset: Offset(0, 8))],
           ),
           child: Row(children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1115,9 +1115,9 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
                   children: [
                     CircleAvatar(
                       radius: 32,
-                      backgroundColor: const Color(0xFFE3F2EC),
+                      backgroundColor: const Color(0xFFF0E7FF),
                       backgroundImage: avatarUrl == null ? null : NetworkImage(avatarUrl!),
-                      child: avatarUrl == null ? const Icon(Icons.person, size: 34, color: Color(0xFF087F5B)) : null,
+                      child: avatarUrl == null ? const Icon(Icons.person, size: 34, color: Color(0xFF6D28D9)) : null,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -1130,7 +1130,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
                             'ইমেইল: ${Supabase.instance.client.auth.currentUser?.email ?? '—'}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, color: Color(0xFF687A74)),
+                            style: const TextStyle(fontSize: 12, color: Color(0xFF78658F)),
                           ),
                           const SizedBox(height: 5),
                           OutlinedButton.icon(
@@ -1176,7 +1176,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
         ...customerNotifications.take(5).map((item) => Card(
           child: ListTile(
             leading: Icon(item['is_read'] == true ? Icons.notifications_none : Icons.notifications_active,
-              color: item['is_read'] == true ? Colors.grey : const Color(0xFF087F5B)),
+              color: item['is_read'] == true ? Colors.grey : const Color(0xFF6D28D9)),
             title: Text(item['title']?.toString() ?? 'Notification'),
             subtitle: Text(item['message']?.toString() ?? ''),
             trailing: item['is_read'] == true ? null : IconButton(
@@ -1229,9 +1229,9 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
           ),
         ),
         const SizedBox(height: 18),
-        Text('আপনার যাত্রা কোথায়?', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: const Color(0xFF123B32))),
+        Text('আপনার যাত্রা কোথায়?', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: const Color(0xFF32105E))),
         const SizedBox(height: 6),
-        const Text('Bike বা Car বেছে নিন, তারপর ম্যাপে Pickup ও Destination নির্বাচন করুন।', style: TextStyle(color: Color(0xFF687A74))),
+        const Text('Bike বা Car বেছে নিন, তারপর ম্যাপে Pickup ও Destination নির্বাচন করুন।', style: TextStyle(color: Color(0xFF78658F))),
         const SizedBox(height: 14),
         SegmentedButton<String>(
           segments: const [
@@ -1281,7 +1281,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Row(children: [
-                  Icon(Icons.bookmark_outline, color: Color(0xFF087F5B)),
+                  Icon(Icons.bookmark_outline, color: Color(0xFF6D28D9)),
                   SizedBox(width: 8),
                   Text('Saved Places', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                 ]),
@@ -1415,7 +1415,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
               trackedRide!['vehicle_type']?.toString() == 'car'
                   ? Icons.directions_car_filled
                   : Icons.two_wheeler,
-              color: const Color(0xFF087F5B),
+              color: const Color(0xFF6D28D9),
             ),
             title: Text('রাইডের অবস্থা: ${trackedRide!['status']}'),
             subtitle: Text(
