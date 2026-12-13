@@ -81,6 +81,11 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
   bool loadingHistory = false;
   List<dynamic> customerNotifications = [];
   bool loadingNotifications = false;
+  final supportSubject = TextEditingController();
+  final supportMessage = TextEditingController();
+  List<dynamic> supportTickets = [];
+  bool loadingSupport = false;
+  bool sendingSupport = false;
 
   // Fast local Dhaka area suggestions appear from the first typed character.
   static const List<Map<String, dynamic>> _dhakaAreas = [
@@ -224,6 +229,8 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     pickup.dispose();
     destination.dispose();
     trackingRideId.dispose();
+    supportSubject.dispose();
+    supportMessage.dispose();
     trackingTimer?.cancel();
     placeSearchTimer?.cancel();
     super.dispose();
@@ -667,6 +674,49 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     }
   }
 
+  Future<void> loadSupportTickets() async {
+    if (!mounted) return;
+    setState(() => loadingSupport = true);
+    try {
+      final userId = Supabase.instance.client.auth.currentUser?.id;
+      if (userId == null) return;
+      final rows = await Supabase.instance.client.from('rbd_support_tickets')
+          .select('id, subject, message, status, admin_reply, created_at')
+          .eq('user_id', userId).order('created_at', ascending: false).limit(10);
+      if (mounted) setState(() => supportTickets = rows);
+    } catch (e) {
+      if (mounted) setState(() => result = 'Support টিকিট লোড হয়নি: $e');
+    } finally {
+      if (mounted) setState(() => loadingSupport = false);
+    }
+  }
+
+  Future<void> submitSupportTicket() async {
+    final subject = supportSubject.text.trim();
+    final message = supportMessage.text.trim();
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (userId == null || subject.isEmpty || message.isEmpty) {
+      setState(() => result = 'Support-এর বিষয় ও বিস্তারিত লিখুন।');
+      return;
+    }
+    setState(() => sendingSupport = true);
+    try {
+      await Supabase.instance.client.from('rbd_support_tickets').insert({
+        'user_id': userId,
+        'subject': subject,
+        'message': message,
+      });
+      supportSubject.clear();
+      supportMessage.clear();
+      await loadSupportTickets();
+      if (mounted) setState(() => result = 'আপনার Support টিকিট জমা হয়েছে।');
+    } catch (e) {
+      if (mounted) setState(() => result = 'Support টিকিট জমা হয়নি: $e');
+    } finally {
+      if (mounted) setState(() => sendingSupport = false);
+    }
+  }
+
   Future<void> loadCustomerNotifications() async {
     setState(() => loadingNotifications = true);
     try {
@@ -822,6 +872,48 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
             ),
           ),
         )),
+        const SizedBox(height: 14),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('সাহায্য ও Support', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: supportSubject,
+                  maxLength: 80,
+                  decoration: const InputDecoration(labelText: 'সমস্যার বিষয়', border: OutlineInputBorder()),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: supportMessage,
+                  maxLines: 3,
+                  maxLength: 1000,
+                  decoration: const InputDecoration(labelText: 'বিস্তারিত লিখুন', border: OutlineInputBorder()),
+                ),
+                FilledButton.icon(
+                  onPressed: sendingSupport ? null : submitSupportTicket,
+                  icon: const Icon(Icons.support_agent),
+                  label: Text(sendingSupport ? 'জমা হচ্ছে...' : 'Support Request পাঠান'),
+                ),
+                TextButton.icon(
+                  onPressed: loadingSupport ? null : loadSupportTickets,
+                  icon: const Icon(Icons.history),
+                  label: Text(loadingSupport ? 'লোড হচ্ছে...' : 'আমার Support Request'),
+                ),
+                ...supportTickets.map((ticket) => ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(ticket['subject']?.toString() ?? 'Support'),
+                  subtitle: Text('অবস্থা: ${ticket['status']}'
+                    '${ticket['admin_reply'] == null ? '' : '\\nAdmin Reply: ${ticket['admin_reply']}'}'),
+                  leading: const Icon(Icons.support_agent),
+                )),
+              ],
+            ),
+          ),
+        ),
         const SizedBox(height: 18),
         Text('আপনার যাত্রা কোথায়?', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: const Color(0xFF123B32))),
         const SizedBox(height: 6),
