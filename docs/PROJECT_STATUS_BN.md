@@ -1,75 +1,67 @@
-# Ride BD — সম্পূর্ণ অ্যাপ বাস্তবায়ন পরিকল্পনা
+# Ride BD — বর্তমান বাস্তবায়ন ও Launch Checklist
 
-এই নথি হলো বর্তমান starter APK থেকে production-ready Ride BD-তে যাওয়ার কাজের তালিকা। কোনো item পরীক্ষা/বাস্তবায়ন না হলে তাকে সম্পন্ন বলা যাবে না।
+শেষ যাচাই: ১৩-১২-২০২৬। এই নথিতে build status ও live Supabase inspection অনুযায়ী অবস্থা লেখা হয়েছে। Code থাকা মানেই real device-এ verified নয়।
 
 ## স্থির সিদ্ধান্ত
 - Product: Ride BD (স্বতন্ত্র Supabase project)
 - Vehicle: Bike এবং Car
-- Customer payment: Cash only (প্রাথমিক launch)
-- Platform commission: 10%, Admin Dashboard থেকে পরিবর্তনযোগ্য
-- Customer fare এবং Rider-এর platform commission remittance আলাদা ledger-এ থাকবে
+- Customer payment: Cash only
+- Platform commission: ১০%, Admin Dashboard থেকে পরিবর্তনযোগ্য
+- Rider weekly commission remittance workflow
 - AutoCare Bangladesh-এর project/database/repository স্পর্শ করা যাবে না
 
-## বর্তমান starter-এ থাকা কাজ
+## কোডে বাস্তবায়িত
 - [x] Supabase email/password authentication
-- [x] Bike/Car booking RPC integration
-- [x] Pickup-এর foreground GPS permission ও location capture
-- [x] Rider online/offline RPC call
-- [x] Ride accept/status RPC call
-- [x] Rider commission summary/remittance RPC call
-- [x] Admin summary RPC call
-- [x] GitHub Actions debug APK build workflow
-- [ ] Device-এ end-to-end verified নয়
+- [x] Role-aware Customer/Rider/Admin workspace
+- [x] Bike/Car booking via JWT-protected create-ride Edge Function
+- [x] Bangladesh coordinate validation; server-side OSRM road route distance/ETA and fare calculation
+- [x] Fare settings: Bike ৳30 base + ৳18/km + ৳0.50/min, minimum ৳60; Car ৳60 base + ৳25/km + ৳1.50/min, minimum ৳150
+- [x] Pickup/destination map and area suggestions
+- [x] Customer ride history, tracking refresh, cancellation, SOS and in-app notifications
+- [x] Rider online/offline, approved-vehicle matching, accept ride, status transitions, history, SOS and in-app notifications
+- [x] Android Rider foreground GPS service code; physical-device verification still pending
+- [x] Rider earnings, ১০% commission calculation trigger, commission summary and remittance request
+- [x] Admin summary, user/rider listing, vehicle review, fare and commission controls, cash payment verification, remittance review, SOS and notification tools
+- [x] User-scoped notification RLS
+- [x] Default commission_percent=10 inserted and verified
+- [x] Hardened search_path on SOS/support admin list functions
+- [x] Optimized auth.uid() RLS expressions and removed one duplicate rider-earnings index
+- [x] Web Build and GitHub Pages deployment succeeded
 
-## Customer App — বাকি
-- [ ] Role-aware customer-only navigation
-- [ ] Map view এবং place search/autocomplete
-- [ ] Road-route distance ও ETA (straight-line distance নয়)
-- [ ] Fare estimate UI এবং fare breakdown
-- [ ] Nearby/available rider matching state
-- [ ] Ride lifecycle screen: searching, accepted, arriving, in progress, completed, cancelled
-- [ ] Live rider location map এবং trip refresh/realtime
-- [ ] Cash payment confirmation, receipt, ride history
-- [ ] Rating/review, SOS ও support entry points
+## Build status
+- [x] Web Build succeeded for commit 7976423bc83cdbbfa2c7f97cd11b1a946ecea776
+- [x] GitHub Pages deployment succeeded
+- [ ] Android debug APK workflow was still in progress at last poll; artifact not yet confirmed
+- [ ] Signed production APK/AAB not built
 
-## Rider App — বাকি
-- [ ] Role-aware rider-only navigation
-- [ ] Rider profile, vehicle details ও document upload/status
-- [ ] Admin approval state এবং approval rejection reason
-- [ ] Online/offline state persisted from backend
-- [ ] Available ride request list (poll/realtime), accept/decline
-- [ ] Navigation/deep link to pickup and destination
-- [ ] Foreground service/background location with Android notification and battery handling
-- [ ] Active ride lifecycle controls and customer contact safeguards
-- [ ] Earnings ledger, commission due, remittance history/status
-- [ ] Weekly commission reminder/notification
+## Database / security observations
+- [x] Notification SELECT and UPDATE policies are scoped to auth.uid()
+- [x] rbd_admin_sos_list_v1 and rbd_admin_support_list_v1 now use an empty search_path
+- [x] Rider-earnings duplicate index removed after confirming the remaining equivalent index is used
+- [x] Latest critical-severity security issue query returned no critical findings
+- [ ] Authenticated SECURITY DEFINER RPCs still produce generic advisor warnings. These functions must remain callable for the app, but each body needs role/ownership validation; do not blanket-revoke them.
+- [ ] Public rbd_get_public_fares() is intentionally callable by anon and returns only public Bike/Car fare fields. Reassess if fares should be private.
+- [ ] Multiple permissive SELECT-policy performance warnings remain on six tables; do not merge policies without preserving the exact access rules.
+- [ ] Leaked-password protection remains disabled; enable from Supabase Auth settings if the project plan supports it.
+- [ ] Database currently has zero rides, payments, earnings and commission remittances, so transaction flow has not been verified with real test users.
 
-## Admin Dashboard — বাকি
-- [ ] Secure admin-only routing and session authorization
-- [ ] Customer/rider search and profile view
-- [ ] Rider and vehicle approval/rejection
-- [ ] Document review (private storage, signed access)
-- [ ] Live/active ride monitoring
-- [ ] Fare settings management with validation/audit trail
-- [ ] Commission rate management (initial 10%)
-- [ ] Commission remittance review/approve/reject
-- [ ] Reports: rides, cash fares, platform commission, rider dues
-- [ ] Support tickets and SOS queue
-- [ ] Admin action audit log
+## External dependencies / cannot be completed without owner setup
+- Firebase project and Android Firebase configuration for FCM push notifications
+- Owner-controlled Android signing key for release build
+- Real Android phone and test Rider account for GPS/background/battery tests
+- Test Customer, approved Rider/vehicle and Admin accounts for end-to-end transaction verification
+- Production routing provider/API plan; current public OSRM route is not traffic-aware and may be rate-limited
+- Privacy policy, terms, support contacts, Play Store and Bangladesh regulatory/compliance review
 
-## Cross-platform / release work
-- [ ] Push notification provider and device-token registration
-- [ ] Secure secrets/configuration and RLS/RPC authorization audit
-- [ ] Fix and test pending commission reservation logic to prevent multiple pending submissions exceeding due
-- [ ] Tighten cash-only payment constraints consistently across database
-- [ ] Unit, integration, permission, abuse and end-to-end tests
-- [ ] Signed Android release build and secure signing-key handling
-- [ ] Privacy policy, terms, support contact, Play Console compliance
-- [ ] Pilot launch and monitoring
+## End-to-end release test still required
+1. Customer signup/login and pickup/destination selection.
+2. Bike and Car fare estimate; create cash ride.
+3. Approved Rider goes online, receives matching ride and accepts it.
+4. Rider transitions accepted → driver_arriving → in_progress → completed.
+5. Confirm one payment record is created and customer cash receipt is verified by Admin.
+6. Confirm one rider earning row is created at the configured commission percentage.
+7. Rider submits commission remittance; Admin approves/rejects; balances reconcile.
+8. Test cancellation, SOS, notifications, unauthorized role access and RLS isolation.
+9. Repeat on real Android devices with location permissions and unstable network.
 
-## গুরুত্বপূর্ণ বাধা / external setup
-- Map search, road routing and ETA need a chosen maps/routing provider and its API key/billing configuration.
-- Push notifications need a provider project and credentials.
-- Background GPS needs Android platform configuration and real-device testing.
-- Signed Play Store release requires a signing key controlled by the owner. Never commit signing keys or service-role keys.
-- Debug APK is for testing only; it is not a Play Store release.
+Debug APK is for testing only. Do not describe Ride BD as production-ready until the checks above and signed release are complete.
