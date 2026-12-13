@@ -133,6 +133,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
   bool resolvingAddress = false;
   bool loadingRoute = false;
   Map<String, dynamic> fareSettings = {};
+  Map<String, dynamic> appControl = {};
   final trackingRideId = TextEditingController();
   Map<String, dynamic>? trackedRide;
   LatLng? riderPoint;
@@ -329,12 +330,20 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
   Future<void> loadFareSettings() async {
     try {
       final rows = await RideApi.publicFares();
+      final controlRow = await Supabase.instance.client
+          .from('rbd_app_settings')
+          .select('setting_value')
+          .eq('setting_key', 'app_control')
+          .maybeSingle();
       if (!mounted) return;
       setState(() {
         fareSettings = {
           for (final row in rows)
             (row['vehicle_type'] as String): Map<String, dynamic>.from(row as Map),
         };
+        appControl = Map<String, dynamic>.from(
+          (controlRow?['setting_value'] as Map?) ?? const {},
+        );
       });
     } catch (_) {}
   }
@@ -750,6 +759,19 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
   }
 
   Future<void> book() async {
+    if (appControl['maintenance_mode'] == true) {
+      setState(() => result = appControl['maintenance_message']?.toString().trim().isNotEmpty == true
+          ? appControl['maintenance_message'].toString()
+          : 'Ride BD-তে সাময়িকভাবে নতুন বুকিং বন্ধ আছে। পরে আবার চেষ্টা করুন।');
+      return;
+    }
+    final enabledVehicles = Map<String, dynamic>.from(
+      (appControl['vehicle_enabled'] as Map?) ?? const {},
+    );
+    if (enabledVehicles.containsKey(vehicle) && enabledVehicles[vehicle] != true) {
+      setState(() => result = 'এই মুহূর্তে ${vehicle.toUpperCase()} বুকিং বন্ধ আছে। অন্য গাড়ি নির্বাচন করুন।');
+      return;
+    }
     final p = pickupPoint;
     final d = destinationPoint;
     if (p == null || d == null) {
@@ -1290,6 +1312,23 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if ((appControl['notice_title']?.toString().trim().isNotEmpty ?? false) ||
+            (appControl['notice_message']?.toString().trim().isNotEmpty ?? false) ||
+            appControl['maintenance_mode'] == true)
+          Card(
+            color: appControl['maintenance_mode'] == true
+                ? Colors.orange.shade50 : Colors.blue.shade50,
+            child: ListTile(
+              leading: Icon(appControl['maintenance_mode'] == true
+                  ? Icons.warning_amber_rounded : Icons.campaign_outlined),
+              title: Text(appControl['maintenance_mode'] == true
+                  ? 'সাময়িক সেবা বিরতি'
+                  : (appControl['notice_title']?.toString() ?? 'Ride BD Notice')),
+              subtitle: Text(appControl['maintenance_mode'] == true
+                  ? (appControl['maintenance_message']?.toString() ?? 'নতুন বুকিং সাময়িক বন্ধ।')
+                  : (appControl['notice_message']?.toString() ?? '')),
+            ),
+          ),
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
@@ -2554,6 +2593,196 @@ class _RiderPanelState extends State<RiderPanel> {
   ]);
 }
 
+class RideBdAdminControlCenter extends StatefulWidget {
+  const RideBdAdminControlCenter({super.key});
+
+  @override
+  State<RideBdAdminControlCenter> createState() => _RideBdAdminControlCenterState();
+}
+
+class _RideBdAdminControlCenterState extends State<RideBdAdminControlCenter> {
+  final hotline = TextEditingController();
+  final logoUrl = TextEditingController();
+  final bannerUrl = TextEditingController();
+  final noticeTitle = TextEditingController();
+  final noticeMessage = TextEditingController();
+  final maintenanceMessage = TextEditingController();
+  final radius = TextEditingController(text: '15');
+  bool maintenance = false;
+  bool bike = true;
+  bool car = true;
+  bool cng = true;
+  bool loading = false;
+  String status = '';
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  @override
+  void dispose() {
+    hotline.dispose();
+    logoUrl.dispose();
+    bannerUrl.dispose();
+    noticeTitle.dispose();
+    noticeMessage.dispose();
+    maintenanceMessage.dispose();
+    radius.dispose();
+    super.dispose();
+  }
+
+  Future<void> load() async {
+    setState(() => loading = true);
+    try {
+      final row = await Supabase.instance.client
+          .from('rbd_app_settings')
+          .select('setting_value')
+          .eq('setting_key', 'app_control')
+          .maybeSingle();
+      final value = Map<String, dynamic>.from(
+        (row?['setting_value'] as Map?) ?? const {},
+      );
+      final enabled = Map<String, dynamic>.from(
+        (value['vehicle_enabled'] as Map?) ?? const {},
+      );
+      if (!mounted) return;
+      setState(() {
+        hotline.text = value['hotline']?.toString() ?? '';
+        logoUrl.text = value['logo_url']?.toString() ?? '';
+        bannerUrl.text = value['banner_url']?.toString() ?? '';
+        noticeTitle.text = value['notice_title']?.toString() ?? '';
+        noticeMessage.text = value['notice_message']?.toString() ?? '';
+        maintenanceMessage.text = value['maintenance_message']?.toString() ?? '';
+        radius.text = (value['matching_radius_km'] ?? 15).toString();
+        maintenance = value['maintenance_mode'] == true;
+        bike = enabled['bike'] != false;
+        car = enabled['car'] != false;
+        cng = enabled['cng'] != false;
+      });
+    } catch (e) {
+      if (mounted) setState(() => status = 'সেটিং লোড হয়নি: $e');
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> save() async {
+    final km = double.tryParse(radius.text.trim());
+    if (km == null || km < 1 || km > 100) {
+      setState(() => status = 'Matching Radius ১ থেকে ১০০ কিমির মধ্যে দিন।');
+      return;
+    }
+    setState(() { loading = true; status = ''; });
+    try {
+      final value = <String, dynamic>{
+        'hotline': hotline.text.trim(),
+        'logo_url': logoUrl.text.trim(),
+        'banner_url': bannerUrl.text.trim(),
+        'notice_title': noticeTitle.text.trim(),
+        'notice_message': noticeMessage.text.trim(),
+        'maintenance_mode': maintenance,
+        'maintenance_message': maintenanceMessage.text.trim(),
+        'matching_radius_km': km,
+        'vehicle_enabled': {'bike': bike, 'car': car, 'cng': cng},
+      };
+      await Supabase.instance.client.from('rbd_app_settings').upsert({
+        'setting_key': 'app_control',
+        'setting_value': value,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }, onConflict: 'setting_key');
+      if (mounted) setState(() => status = 'App Control Settings সংরক্ষণ হয়েছে।');
+    } catch (e) {
+      if (mounted) setState(() => status = 'সেটিং সংরক্ষণ হয়নি: $e');
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Widget _field(TextEditingController controller, String label,
+      {TextInputType keyboard = TextInputType.text, int maxLines = 1}) =>
+    Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: TextField(
+        controller: controller,
+        keyboardType: keyboard,
+        maxLines: maxLines,
+        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+      ),
+    );
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: const [
+            Icon(Icons.tune_rounded, color: Color(0xFF155EEF)),
+            SizedBox(width: 8),
+            Expanded(child: Text('App Control Center',
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900))),
+          ]),
+          const SizedBox(height: 5),
+          const Text('এখান থেকে অ্যাপের সাধারণ সেটিংস পরিবর্তন করুন।'),
+          const Divider(height: 24),
+          _field(hotline, 'Customer Support Hotline', keyboard: TextInputType.phone),
+          _field(logoUrl, 'Logo Image URL'),
+          _field(bannerUrl, 'Home Banner Image URL'),
+          _field(noticeTitle, 'Notice Title'),
+          _field(noticeMessage, 'Notice Message', maxLines: 3),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Maintenance Mode — নতুন বুকিং বন্ধ'),
+            value: maintenance,
+            onChanged: loading ? null : (v) => setState(() => maintenance = v),
+          ),
+          if (maintenance) _field(maintenanceMessage, 'Maintenance Message', maxLines: 2),
+          const Text('যে গাড়ির বুকিং চালু থাকবে'),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Bike'), value: bike,
+            onChanged: loading ? null : (v) => setState(() => bike = v ?? false),
+          ),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Car'), value: car,
+            onChanged: loading ? null : (v) => setState(() => car = v ?? false),
+          ),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('CNG'), value: cng,
+            onChanged: loading ? null : (v) => setState(() => cng = v ?? false),
+          ),
+          _field(radius, 'Driver Matching Radius (KM)',
+            keyboard: const TextInputType.numberWithOptions(decimal: true)),
+          Row(children: [
+            Expanded(child: FilledButton.icon(
+              onPressed: loading ? null : save,
+              icon: const Icon(Icons.save_outlined),
+              label: Text(loading ? 'সংরক্ষণ হচ্ছে...' : 'সেটিংস সংরক্ষণ'),
+            )),
+            const SizedBox(width: 8),
+            IconButton(
+              tooltip: 'Reload settings',
+              onPressed: loading ? null : load,
+              icon: const Icon(Icons.refresh),
+            ),
+          ]),
+          if (status.isNotEmpty) Padding(
+            padding: const EdgeInsets.only(top: 8), child: Text(status),
+          ),
+          const SizedBox(height: 4),
+          const Text('ভাড়া, কমিশন, Promo ও Notification-এর আলাদা নিয়ন্ত্রণ নিচে আছে। Logo/Banner URL ও Matching Radius সংরক্ষিত হয়; সেগুলোর পূর্ণ প্রয়োগের জন্য অতিরিক্ত অ্যাপ/ride-matching সংযোগ প্রয়োজন।',
+            style: TextStyle(fontSize: 11, color: Colors.black54)),
+        ],
+      ),
+    ),
+  );
+}
+
 class AdminPanel extends StatefulWidget {
   const AdminPanel({super.key});
   @override
@@ -2953,6 +3182,7 @@ class _AdminPanelState extends State<AdminPanel> {
       ]),
     ),
     const SizedBox(height: 12),
+    const RideBdAdminControlCenter(),
     const RideBdAdminAdsPanel(),
     const RideBdAdminRewardsPanel(),
     const Divider(height: 32),
