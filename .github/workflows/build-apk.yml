@@ -281,7 +281,7 @@ jobs:
         if: always()
         run: |
           echo "Built APK/AAB sizes (smaller per-device APKs are preferred):"
-          find build/app/outputs -type f 2>/dev/null | grep -E '\\.(apk|aab)$' | xargs -r du -h | sort || true
+          find build/app/outputs -type f 2>/dev/null | grep -E '\.(apk|aab)$' | xargs -r du -h | sort || true
       - name: Upload APK and optional AAB artifacts
         uses: actions/upload-artifact@v6
         with:
