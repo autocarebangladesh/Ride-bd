@@ -48,6 +48,17 @@ jobs:
           flutter build web --release --pwa-strategy=none --base-href "/Ride-bd/" \
             --dart-define=SUPABASE_URL="https://xjcinxqubjpgbncwalrc.supabase.co" \
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+      - name: Build standalone Admin web dashboard
+        env:
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          flutter build web --release --pwa-strategy=none --base-href "/Ride-bd/admin/" --output build/admin \
+            --dart-define=RIDE_BD_APP_ROLE="admin" \
+            --dart-define=SUPABASE_URL="https://xjcinxqubjpgbncwalrc.supabase.co" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+          mkdir -p build/web/admin
+          cp -R build/admin/. build/web/admin/
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
