@@ -194,13 +194,50 @@ class _WorkspaceShellState extends State<_WorkspaceShell> {
         ),
       Expanded(child: IndexedStack(index: safeIndex, children: widget.pages)),
     ]),
-    // Flutter NavigationBar requires at least two destinations.
-    // For a single available workspace, hide the bar instead of crashing.
+    // Use a small custom bar instead of Material NavigationBar so even
+    // a single-role app can never hit NavigationBar's 2-destination assert.
     bottomNavigationBar: widget.destinations.length >= 2
-        ? NavigationBar(
-            selectedIndex: safeIndex,
-            onDestinationSelected: (value) => setState(() => index = value),
-            destinations: widget.destinations,
+        ? BottomAppBar(
+            child: Row(
+              children: List.generate(widget.destinations.length, (i) {
+                final destination = widget.destinations[i];
+                final selected = i == safeIndex;
+                return Expanded(
+                  child: InkWell(
+                    onTap: () => setState(() => index = i),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconTheme(
+                            data: IconThemeData(
+                              color: selected
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
+                            child: destination.icon,
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            destination.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                              color: selected
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ),
           )
         : null,
     );
