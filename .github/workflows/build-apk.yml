@@ -167,6 +167,18 @@ jobs:
           m = m.replace('android:icon="@mipmap/ic_launcher"', 'android:icon="${rideBdIcon}"')
           manifest.write_text(m)
           PY
+      - name: Configure Google AdMob Customer App ID
+        run: |
+          mkdir -p android/app/src/customer
+          cat > android/app/src/customer/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application>
+                  <meta-data
+                      android:name="com.google.android.gms.ads.APPLICATION_ID"
+                      android:value="ca-app-pub-9125528994169790~9887325110" />
+              </application>
+          </manifest>
+          EOF
       - name: Generate role-specific Ride BD app icons
         run: |
           sudo apt-get update -qq
