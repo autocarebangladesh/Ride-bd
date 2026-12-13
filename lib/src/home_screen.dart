@@ -1537,7 +1537,7 @@ class AdminPanel extends StatefulWidget {
 
 class _AdminPanelState extends State<AdminPanel> {
   dynamic summary;
-  List<dynamic> adminRiders = [], adminUsers = [], pendingVehicles = [], remittances = [], sosAlerts = [], pendingPayments = [];
+  List<dynamic> adminRiders = [], adminUsers = [], pendingVehicles = [], remittances = [], sosAlerts = [], pendingPayments = [], adminSupportTickets = [];
   final adminSearch = TextEditingController();
   final commissionPercentController = TextEditingController(text: '10');
   final notificationTitleController = TextEditingController();
@@ -1601,16 +1601,56 @@ class _AdminPanelState extends State<AdminPanel> {
         RideApi.adminUsers(role: userRoleFilter == 'all' ? null : userRoleFilter,
           search: adminSearch.text.trim().isEmpty ? null : adminSearch.text.trim()),
         RideApi.adminPendingPayments(),
+        Supabase.instance.client.rpc('rbd_admin_support_list_v1'),
       ]);
       if (!mounted) return;
       setState(() {
         adminRiders = results[0]; pendingVehicles = results[1];
         remittances = results[2]; sosAlerts = results[3]; adminUsers = results[4];
-        pendingPayments = results[5];
+        pendingPayments = results[5]; adminSupportTickets = results[6];
       });
     } catch (e) {
       if (mounted) setState(() => message = 'Admin Management লোড হয়নি: ' + e.toString());
     } finally { if (mounted) setState(() => managementLoading = false); }
+  }
+
+  Future<void> replySupportTicket(Map ticket) async {
+    final controller = TextEditingController();
+    final ticketId = ticket['ticket_id']?.toString();
+    if (ticketId == null) return;
+    final reply = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Support Reply'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLines: 4,
+          maxLength: 1000,
+          decoration: const InputDecoration(labelText: 'উত্তর লিখুন', border: OutlineInputBorder()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('বাতিল')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('পাঠান')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (reply == null || reply.isEmpty) return;
+    setState(() => loading = true);
+    try {
+      await Supabase.instance.client.rpc('rbd_admin_reply_support_v1', params: {
+        'p_ticket_id': ticketId,
+        'p_reply': reply,
+        'p_status': 'resolved',
+      });
+      await loadManagement();
+      if (mounted) setState(() => message = 'Support উত্তর পাঠানো হয়েছে।');
+    } catch (e) {
+      if (mounted) setState(() => message = 'Support উত্তর পাঠানো যায়নি: $e');
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
   }
 
   Future<void> reviewVehicle(String id, String decision) async {
@@ -1796,6 +1836,23 @@ class _AdminPanelState extends State<AdminPanel> {
         IconButton(onPressed: loading ? null : () => reviewVehicle(v['vehicle_id'].toString(), 'approved'), icon: const Icon(Icons.check_circle, color: Colors.green)),
         IconButton(onPressed: loading ? null : () => reviewVehicle(v['vehicle_id'].toString(), 'rejected'), icon: const Icon(Icons.cancel, color: Colors.red)),
       ]),
+    ))),
+    const Divider(height: 32),
+    Row(children: [
+      Expanded(child: Text('Customer Support Requests', style: Theme.of(context).textTheme.titleLarge)),
+      IconButton(onPressed: managementLoading ? null : loadManagement, icon: const Icon(Icons.refresh)),
+    ]),
+    Text('মোট Support Request: ${adminSupportTickets.length}'),
+    ...adminSupportTickets.map((ticket) => Card(child: ListTile(
+      leading: const Icon(Icons.support_agent),
+      title: Text('${ticket['subject'] ?? 'Support'}'),
+      subtitle: Text('${ticket['user_name'] ?? 'User'} · ${ticket['phone'] ?? ''}\n${ticket['message'] ?? ''}\nStatus: ${ticket['ticket_status'] ?? ''}${ticket['admin_reply'] == null ? '' : '\\nReply: ${ticket['admin_reply']}'}'),
+      isThreeLine: true,
+      trailing: IconButton(
+        tooltip: 'Reply',
+        onPressed: loading ? null : () => replySupportTicket(Map<String, dynamic>.from(ticket as Map)),
+        icon: const Icon(Icons.reply),
+      ),
     ))),
     const Divider(height: 32),
     Text('Commission Remittance Review', style: Theme.of(context).textTheme.titleLarge),
