@@ -88,7 +88,7 @@ class _RoleAwareHomeScreenState extends State<RoleAwareHomeScreen> {
       destinations.add(const NavigationDestination(
         icon: Icon(Icons.admin_panel_settings), label: 'Admin'));
     }
-    if (tabs.isEmpty && rideBdAppRole == 'driver') {
+    if (tabs.isEmpty && rideBdAppRole == 'driver' && !canAdmin) {
       return _RiderApplicationScreen(onSubmitted: _detectRoles);
     }
 
@@ -103,11 +103,13 @@ class _RoleAwareHomeScreenState extends State<RoleAwareHomeScreen> {
             Icon(rideBdAppRole == 'driver' ? Icons.two_wheeler : rideBdAppRole == 'admin' ? Icons.admin_panel_settings : Icons.directions_car,
                 size: 56, color: Theme.of(context).colorScheme.primary),
             const SizedBox(height: 16),
-            Text(rideBdAppRole == 'driver'
-                ? 'আপনার Driver অ্যাকাউন্ট এখনো অনুমোদিত হয়নি।'
-                : rideBdAppRole == 'admin'
-                    ? 'এই অ্যাকাউন্টে Admin অনুমতি নেই।'
-                    : 'আপনার Customer অ্যাকাউন্টে প্রবেশের অনুমতি পাওয়া যায়নি.',
+            Text(rideBdAppRole == 'driver' && canAdmin
+                ? 'এই অ্যাকাউন্টটি Admin হিসেবে নিবন্ধিত। Driver আবেদন করতে Customer অ্যাকাউন্ট দিয়ে লগইন করুন।'
+                : rideBdAppRole == 'driver'
+                    ? 'আপনার Driver অ্যাকাউন্ট এখনো অনুমোদিত হয়নি।'
+                    : rideBdAppRole == 'admin'
+                        ? 'এই অ্যাকাউন্টে Admin অনুমতি নেই।'
+                        : 'আপনার Customer অ্যাকাউন্টে প্রবেশের অনুমতি পাওয়া যায়নি.',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
@@ -356,7 +358,13 @@ class _RiderApplicationScreenState extends State<_RiderApplicationScreen> {
       );
       await widget.onSubmitted();
     } catch (e) {
-      if (mounted) setState(() => message = 'আবেদন জমা হয়নি: $e');
+      final errorText = e.toString();
+      final friendlyMessage = errorText.contains('This account cannot submit a rider application')
+          ? 'এই অ্যাকাউন্টটি Driver আবেদন করার অনুমতি পায়নি। Customer অ্যাকাউন্ট দিয়ে লগইন করে আবার আবেদন করুন।'
+          : errorText.contains('A pending or approved vehicle application already exists')
+              ? 'আপনার একটি আবেদন আগে থেকেই Pending বা Approved আছে। Admin সিদ্ধান্ত না দেওয়া পর্যন্ত অপেক্ষা করুন।'
+              : 'আবেদন জমা হয়নি: $e';
+      if (mounted) setState(() => message = friendlyMessage);
     } finally {
       if (mounted) setState(() => saving = false);
     }
