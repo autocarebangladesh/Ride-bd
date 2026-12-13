@@ -14,6 +14,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'ride_api.dart';
+import 'firebase_push_service.dart';
 
 class RideHomeScreen extends StatefulWidget {
   const RideHomeScreen({super.key});
@@ -60,7 +61,7 @@ class _RideHomeScreenState extends State<RideHomeScreen> {
         title: const Text('Ride BD'),
         actions: [IconButton(
           tooltip: 'লগআউট',
-          onPressed: () => Supabase.instance.client.auth.signOut(),
+          onPressed: () => RideBdPushService.signOut(),
           icon: const Icon(Icons.logout),
         )],
       ),
