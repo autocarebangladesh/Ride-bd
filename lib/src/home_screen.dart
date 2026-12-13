@@ -1407,6 +1407,7 @@ class _RiderPanelState extends State<RiderPanel> {
   String vehicleType = 'bike';
   bool loadingVehicle = false;
   bool savingVehicle = false;
+  bool hasPendingVehicle = false;
   Map<String, dynamic>? myVehicle;
   final commissionAmount = TextEditingController();
   final commissionReference = TextEditingController();
@@ -1462,7 +1463,9 @@ class _RiderPanelState extends State<RiderPanel> {
         (v) => v['approval_status'] == 'approved',
         orElse: () => vehicles.isNotEmpty ? vehicles.first : <String, dynamic>{},
       );
+      final pending = vehicles.any((v) => v['approval_status'] == 'pending');
       setState(() {
+        hasPendingVehicle = pending;
         myVehicle = current.isEmpty ? null : current;
         if (myVehicle != null) {
           vehicleType = myVehicle!['vehicle_type']?.toString() == 'car' ? 'car' : 'bike';
@@ -1741,6 +1744,12 @@ class _RiderPanelState extends State<RiderPanel> {
             const SizedBox(height: 8),
           ] else
             const Text('এখনো কোনো গাড়ির তথ্য পাওয়া যায়নি। নিচে তথ্য দিন।'),
+          if (hasPendingVehicle)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: Text('আপনার গাড়ির তথ্য Admin যাচাই করছেন। অনুমোদন/প্রত্যাখ্যান না হওয়া পর্যন্ত নতুন আবেদন দেওয়া যাবে না.',
+                style: TextStyle(color: Colors.deepOrange, fontWeight: FontWeight.w600)),
+            ),
           SegmentedButton<String>(
             segments: const [
               ButtonSegment(value: 'bike', label: Text('Bike'), icon: Icon(Icons.two_wheeler)),
@@ -1763,7 +1772,7 @@ class _RiderPanelState extends State<RiderPanel> {
             decoration: const InputDecoration(labelText: 'গাড়ির রং (ঐচ্ছিক)', border: OutlineInputBorder())),
           const SizedBox(height: 10),
           SizedBox(width: double.infinity, child: FilledButton.icon(
-            onPressed: savingVehicle ? null : submitVehicleUpdate,
+            onPressed: savingVehicle || hasPendingVehicle ? null : submitVehicleUpdate,
             icon: const Icon(Icons.save_outlined),
             label: Text(savingVehicle ? 'জমা হচ্ছে...' : 'গাড়ির তথ্য / নম্বর জমা দিন'),
           )),
