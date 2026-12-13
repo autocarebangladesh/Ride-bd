@@ -5,6 +5,7 @@ on:
     branches:
       - feature/ridebd-premium-app-experience
       - fix/ridebd-audit-and-preview
+      - feature/ridebd-realtime-inapp-notifications
   pull_request:
     branches:
       - main
