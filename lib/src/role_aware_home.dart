@@ -158,15 +158,19 @@ class _WorkspaceShellState extends State<_WorkspaceShell> {
   int index = 0;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    // Roles can refresh while this shell is alive; keep the selected tab
+    // inside the currently available page/destination range.
+    final safeIndex = index.clamp(0, widget.pages.length - 1);
+    return Scaffold(
     appBar: AppBar(
       title: Text(rideBdAppRole == 'admin'
           ? 'Ride BD Admin'
           : rideBdAppRole == 'driver'
           ? 'Ride BD সম্মানিত ড্রাইভার'
-          : index == 0
+          : safeIndex == 0
               ? 'Ride BD – সম্মানিত যাত্রী'
-              : widget.destinations[index].label == 'সম্মানিত ড্রাইভার'
+              : widget.destinations[safeIndex].label == 'সম্মানিত ড্রাইভার'
                   ? 'Ride BD সম্মানিত ড্রাইভার'
                   : 'Ride BD Admin'),
       actions: [
@@ -188,18 +192,19 @@ class _WorkspaceShellState extends State<_WorkspaceShell> {
           content: Text(widget.warning!),
           actions: [TextButton(onPressed: widget.onRefreshRoles, child: const Text('আবার চেষ্টা'))],
         ),
-      Expanded(child: IndexedStack(index: index, children: widget.pages)),
+      Expanded(child: IndexedStack(index: safeIndex, children: widget.pages)),
     ]),
     // Flutter NavigationBar requires at least two destinations.
     // For a single available workspace, hide the bar instead of crashing.
     bottomNavigationBar: widget.destinations.length >= 2
         ? NavigationBar(
-            selectedIndex: index.clamp(0, widget.destinations.length - 1),
+            selectedIndex: safeIndex,
             onDestinationSelected: (value) => setState(() => index = value),
             destinations: widget.destinations,
           )
         : null,
-  );
+    );
+  }
 }
 
 
