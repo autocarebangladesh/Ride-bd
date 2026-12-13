@@ -28,6 +28,15 @@ jobs:
         run: flutter create --platforms=web --project-name ride_bd --org com.ridebd .
       - name: Install packages
         run: flutter pub get
+      - name: Verify Supabase connection
+        env:
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_URL: https://xjcinxqubjpgbncwalrc.supabase.co
+        run: |
+          test -n "$SUPABASE_ANON_KEY" || { echo "::error::SUPABASE_ANON_KEY secret is empty or missing"; exit 1; }
+          code=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" --max-time 20 "$SUPABASE_URL/auth/v1/health" -H "apikey: $SUPABASE_ANON_KEY")
+          echo "Supabase Auth health HTTP status: $code"
+          test "$code" = "200" || { echo "::error::Supabase Auth health check failed"; exit 1; }
       - name: Build Flutter web app
         env:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
