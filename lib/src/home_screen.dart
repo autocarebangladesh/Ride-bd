@@ -899,8 +899,12 @@ class AdminPanel extends StatefulWidget {
 
 class _AdminPanelState extends State<AdminPanel> {
   dynamic summary;
-  List<dynamic> adminRiders = [], adminUsers = [], pendingVehicles = [], remittances = [];
+  List<dynamic> adminRiders = [], adminUsers = [], pendingVehicles = [], remittances = [], sosAlerts = [];
   final adminSearch = TextEditingController();
+  final commissionPercentController = TextEditingController(text: '10');
+  final notificationTitleController = TextEditingController();
+  final notificationMessageController = TextEditingController();
+  final notificationUserIdController = TextEditingController();
   String userRoleFilter = 'all';
   bool managementLoading = false;
   String message = '';
@@ -925,6 +929,10 @@ class _AdminPanelState extends State<AdminPanel> {
   @override
   void dispose() {
     adminSearch.dispose();
+    commissionPercentController.dispose();
+    notificationTitleController.dispose();
+    notificationMessageController.dispose();
+    notificationUserIdController.dispose();
     for (final group in fareControllers.values) {
       for (final controller in group.values) { controller.dispose(); }
     }
@@ -951,13 +959,14 @@ class _AdminPanelState extends State<AdminPanel> {
         RideApi.adminRiders(),
         RideApi.adminPendingVehicles(),
         RideApi.adminRemittances(),
+        RideApi.adminSosAlerts(),
         RideApi.adminUsers(role: userRoleFilter == 'all' ? null : userRoleFilter,
           search: adminSearch.text.trim().isEmpty ? null : adminSearch.text.trim()),
       ]);
       if (!mounted) return;
       setState(() {
         adminRiders = results[0]; pendingVehicles = results[1];
-        remittances = results[2]; adminUsers = results[3];
+        remittances = results[2]; sosAlerts = results[3]; adminUsers = results[4];
       });
     } catch (e) {
       if (mounted) setState(() => message = 'Admin Management লোড হয়নি: ' + e.toString());
@@ -981,6 +990,52 @@ class _AdminPanelState extends State<AdminPanel> {
       await loadManagement();
       if (mounted) setState(() => message = 'Commission ' + decision + ' হয়েছে।');
     } catch (e) { if (mounted) setState(() => message = e.toString()); }
+    finally { if (mounted) setState(() => loading = false); }
+  }
+
+  Future<void> saveCommissionPercent() async {
+    final percent = double.tryParse(commissionPercentController.text.trim());
+    if (percent == null || percent < 0 || percent > 100) {
+      setState(() => message = 'কমিশন ০ থেকে ১০০-এর মধ্যে দিন।');
+      return;
+    }
+    setState(() { loading = true; });
+    try {
+      await RideApi.adminSetCommission(percent);
+      if (mounted) setState(() => message = 'Admin Commission ' + percent.toString() + '% সংরক্ষণ হয়েছে।');
+    } catch (e) { if (mounted) setState(() => message = 'Commission update হয়নি: $e'); }
+    finally { if (mounted) setState(() => loading = false); }
+  }
+
+  Future<void> updateSos(String id, String status) async {
+    setState(() { loading = true; });
+    try {
+      await RideApi.adminUpdateSos(id, status);
+      await loadManagement();
+      if (mounted) setState(() => message = 'SOS status আপডেট হয়েছে।');
+    } catch (e) { if (mounted) setState(() => message = 'SOS update হয়নি: $e'); }
+    finally { if (mounted) setState(() => loading = false); }
+  }
+
+  Future<void> broadcastNotification() async {
+    setState(() { loading = true; });
+    try {
+      final count = await RideApi.adminBroadcastNotification(
+        notificationTitleController.text.trim(), notificationMessageController.text.trim());
+      if (mounted) setState(() => message = '$count জন User-কে notification পাঠানো হয়েছে।');
+    } catch (e) { if (mounted) setState(() => message = 'Notification পাঠানো যায়নি: $e'); }
+    finally { if (mounted) setState(() => loading = false); }
+  }
+
+  Future<void> sendUserNotification() async {
+    setState(() { loading = true; });
+    try {
+      final id = await RideApi.adminSendNotification(
+        notificationUserIdController.text.trim(),
+        notificationTitleController.text.trim(),
+        notificationMessageController.text.trim());
+      if (mounted) setState(() => message = 'Notification পাঠানো হয়েছে: $id');
+    } catch (e) { if (mounted) setState(() => message = 'Notification পাঠানো যায়নি: $e'); }
     finally { if (mounted) setState(() => loading = false); }
   }
 
@@ -1121,6 +1176,40 @@ class _AdminPanelState extends State<AdminPanel> {
       title: Text(u['full_name']?.toString() ?? 'নাম নেই'),
       subtitle: Text('${u['phone'] ?? 'ফোন নেই'} · ${u['user_role']}'),
     ))),
+
+    const Divider(height: 32),
+    Text('Platform Commission Control', style: Theme.of(context).textTheme.titleLarge),
+    const Text('বর্তমান কমিশন ১০%। প্রয়োজন অনুযায়ী পরিবর্তন করুন।'),
+    TextField(controller: commissionPercentController, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      decoration: const InputDecoration(labelText: 'Admin Commission (%)', border: OutlineInputBorder())),
+    const SizedBox(height: 8),
+    FilledButton(onPressed: loading ? null : saveCommissionPercent, child: const Text('Commission সংরক্ষণ')),
+    const Divider(height: 32),
+    Text('SOS Emergency Alerts', style: Theme.of(context).textTheme.titleLarge),
+    Text('মোট SOS: ' + sosAlerts.length.toString()),
+    ...sosAlerts.map((a) => Card(child: ListTile(
+      leading: const Icon(Icons.sos, color: Colors.red),
+      title: Text('${a['user_name'] ?? 'User'} · ${a['phone'] ?? ''}'),
+      subtitle: Text('Status: ${a['sos_status']}\n${a['sos_message'] ?? ''}\nLocation: ${a['latitude'] ?? '—'}, ${a['longitude'] ?? '—'}'),
+      isThreeLine: true,
+      trailing: PopupMenuButton<String>(
+        onSelected: (v) => updateSos(a['alert_id'].toString(), v),
+        itemBuilder: (_) => const [
+          PopupMenuItem(value: 'acknowledged', child: Text('Acknowledged')),
+          PopupMenuItem(value: 'resolved', child: Text('Resolved')),
+        ],
+      ),
+    ))),
+    const Divider(height: 32),
+    Text('Notification Center', style: Theme.of(context).textTheme.titleLarge),
+    TextField(controller: notificationTitleController, decoration: const InputDecoration(labelText: 'Notification Title', border: OutlineInputBorder())),
+    const SizedBox(height: 8),
+    TextField(controller: notificationMessageController, maxLines: 3, decoration: const InputDecoration(labelText: 'Message', border: OutlineInputBorder())),
+    const SizedBox(height: 8),
+    FilledButton.icon(onPressed: loading ? null : broadcastNotification, icon: const Icon(Icons.campaign), label: const Text('সব User-কে পাঠান')),
+    const SizedBox(height: 8),
+    TextField(controller: notificationUserIdController, decoration: const InputDecoration(labelText: 'নির্দিষ্ট User ID (ঐচ্ছিক)', border: OutlineInputBorder())),
+    OutlinedButton(onPressed: loading ? null : sendUserNotification, child: const Text('নির্দিষ্ট User-কে পাঠান')),
     const Text('নোট: Admin actions backend-এর admin-only RPC দিয়ে যাচাই হয়; user list view-only।'),
   ]);
 }
