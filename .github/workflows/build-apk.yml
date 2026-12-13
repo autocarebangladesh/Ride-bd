@@ -28,6 +28,12 @@ jobs:
           set -e
           mkdir -p android/app
           cp firebase/google-services.json android/app/google-services.json
+          if [ -f firebase/google-services-driver.json ]; then
+            echo "DRIVER_FIREBASE_CONFIG=true" >> "$GITHUB_ENV"
+          else
+            echo "DRIVER_FIREBASE_CONFIG=false" >> "$GITHUB_ENV"
+            echo "::warning::Driver Firebase config missing; Customer APK will build, Driver APK will wait for firebase/google-services-driver.json."
+          fi
           python3 - <<'PY'
           from pathlib import Path
           import re
@@ -94,7 +100,7 @@ jobs:
                   }
                   create("driver") {
                       dimension = "rideRole"
-                      applicationId = "com.ridebd.ride_bd"
+                      applicationId = "com.ridebd.driver"
                       resValue("string", "app_name", "Ride BD সম্মানিত ড্রাইভার")
                   }
               }
@@ -124,6 +130,15 @@ jobs:
         run: |
           set -e
           for role in customer driver; do
+            if [ "$role" = "driver" ]; then
+              if [ "$DRIVER_FIREBASE_CONFIG" != "true" ]; then
+                echo "Skipping Driver APK: Firebase config has not been added."
+                continue
+              fi
+              cp firebase/google-services-driver.json android/app/google-services.json
+            else
+              cp firebase/google-services.json android/app/google-services.json
+            fi
             success=false
             for attempt in 1 2 3 4 5; do
               echo "Building $role APK, attempt $attempt of 5"
