@@ -79,6 +79,8 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
   List<Map<String, dynamic>> destinationSuggestions = [];
   List<dynamic> customerHistory = [];
   bool loadingHistory = false;
+  List<dynamic> customerNotifications = [];
+  bool loadingNotifications = false;
 
   // Fast local Dhaka area suggestions appear from the first typed character.
   static const List<Map<String, dynamic>> _dhakaAreas = [
@@ -588,6 +590,27 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     }
   }
 
+  Future<void> loadCustomerNotifications() async {
+    setState(() => loadingNotifications = true);
+    try {
+      final rows = await RideApi.myNotifications();
+      if (mounted) setState(() => customerNotifications = rows);
+    } catch (e) {
+      if (mounted) setState(() => result = 'Notification পাওয়া যায়নি: $e');
+    } finally {
+      if (mounted) setState(() => loadingNotifications = false);
+    }
+  }
+
+  Future<void> readCustomerNotification(String id) async {
+    try {
+      await RideApi.markNotificationRead(id);
+      await loadCustomerNotifications();
+    } catch (e) {
+      if (mounted) setState(() => result = 'Notification update হয়নি: $e');
+    }
+  }
+
   Future<void> cancelCurrentRide() async {
     final id = trackingRideId.text.trim();
     if (id.isEmpty) {
@@ -704,6 +727,24 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
             Container(width: 82, height: 82, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .15), borderRadius: BorderRadius.circular(24)), child: const Icon(Icons.directions_car_filled_rounded, color: Colors.white, size: 48)),
           ]),
         ),
+        OutlinedButton.icon(
+          onPressed: loadingNotifications ? null : loadCustomerNotifications,
+          icon: const Icon(Icons.notifications_active_outlined),
+          label: Text(loadingNotifications ? 'Notification লোড হচ্ছে...' : 'আমার Notification'),
+        ),
+        ...customerNotifications.take(5).map((item) => Card(
+          child: ListTile(
+            leading: Icon(item['is_read'] == true ? Icons.notifications_none : Icons.notifications_active,
+              color: item['is_read'] == true ? Colors.grey : const Color(0xFF087F5B)),
+            title: Text(item['title']?.toString() ?? 'Notification'),
+            subtitle: Text(item['message']?.toString() ?? ''),
+            trailing: item['is_read'] == true ? null : IconButton(
+              tooltip: 'পড়া হয়েছে',
+              icon: const Icon(Icons.done),
+              onPressed: () => readCustomerNotification(item['id'].toString()),
+            ),
+          ),
+        )),
         const SizedBox(height: 18),
         Text('আপনার যাত্রা কোথায়?', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: const Color(0xFF123B32))),
         const SizedBox(height: 6),
@@ -926,6 +967,8 @@ class _RiderPanelState extends State<RiderPanel> {
   bool loadingAvailableRides = false;
   List<dynamic> riderHistory = [];
   bool loadingRiderHistory = false;
+  List<dynamic> riderNotifications = [];
+  bool loadingNotifications = false;
   StreamSubscription<Position>? locationSubscription;
   Timer? rideRefreshTimer;
 
@@ -1048,6 +1091,27 @@ class _RiderPanelState extends State<RiderPanel> {
     }
   }
 
+  Future<void> loadRiderNotifications() async {
+    setState(() => loadingNotifications = true);
+    try {
+      final rows = await RideApi.myNotifications();
+      if (mounted) setState(() => riderNotifications = rows);
+    } catch (e) {
+      if (mounted) setState(() => message = 'Notification পাওয়া যায়নি: $e');
+    } finally {
+      if (mounted) setState(() => loadingNotifications = false);
+    }
+  }
+
+  Future<void> readRiderNotification(String id) async {
+    try {
+      await RideApi.markNotificationRead(id);
+      await loadRiderNotifications();
+    } catch (e) {
+      if (mounted) setState(() => message = 'Notification update হয়নি: $e');
+    }
+  }
+
   Future<void> cancelAssignedRide() async {
     final id = rideId.text.trim();
     if (id.isEmpty) {
@@ -1104,6 +1168,24 @@ class _RiderPanelState extends State<RiderPanel> {
         const Icon(Icons.two_wheeler_rounded, color: Colors.white, size: 48),
       ]),
     ),
+    OutlinedButton.icon(
+      onPressed: loadingNotifications ? null : loadRiderNotifications,
+      icon: const Icon(Icons.notifications_active_outlined),
+      label: Text(loadingNotifications ? 'Notification লোড হচ্ছে...' : 'আমার Notification'),
+    ),
+    ...riderNotifications.take(5).map((item) => Card(
+      child: ListTile(
+        leading: Icon(item['is_read'] == true ? Icons.notifications_none : Icons.notifications_active,
+          color: item['is_read'] == true ? Colors.grey : const Color(0xFF087F5B)),
+        title: Text(item['title']?.toString() ?? 'Notification'),
+        subtitle: Text(item['message']?.toString() ?? ''),
+        trailing: item['is_read'] == true ? null : IconButton(
+          tooltip: 'পড়া হয়েছে',
+          icon: const Icon(Icons.done),
+          onPressed: () => readRiderNotification(item['id'].toString()),
+        ),
+      ),
+    )),
     SwitchListTile(
       title: Text(online ? 'Online' : 'Offline'),
       subtitle: const Text('Approved rider account ও approved vehicle প্রয়োজন'),
