@@ -809,6 +809,25 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     }
   }
 
+  Future<void> copyRideReceipt(Map ride) async {
+    final receipt = [
+      'Ride BD — যাত্রার রসিদ',
+      'Ride ID: ${ride['ride_id'] ?? '—'}',
+      'তারিখ: ${ride['created_at'] ?? '—'}',
+      'Pickup: ${ride['pickup_address'] ?? '—'}',
+      'Destination: ${ride['destination_address'] ?? '—'}',
+      'যানবাহন: ${ride['vehicle_type'] ?? '—'}',
+      'ভাড়া: ৳${ride['final_fare'] ?? ride['estimated_fare'] ?? '—'}',
+      'পেমেন্ট: Cash',
+      'অবস্থা: ${ride['ride_status'] ?? 'completed'}',
+      'ধন্যবাদ — Ride BD',
+    ].join('\\n');
+    await Clipboard.setData(ClipboardData(text: receipt));
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('যাত্রার রসিদ কপি হয়েছে।')),
+    );
+  }
+
   Future<void> rateCompletedRide(Map ride) async {
     final rideId = ride['ride_id']?.toString();
     final riderId = ride['rider_user_id']?.toString();
@@ -1648,6 +1667,12 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
                     startRideTracking();
                   },
                 ),
+                if (ride['ride_status'] == 'completed')
+                  IconButton(
+                    tooltip: 'রসিদ কপি করুন',
+                    icon: const Icon(Icons.receipt_long_outlined),
+                    onPressed: () => copyRideReceipt(Map<String, dynamic>.from(ride as Map)),
+                  ),
                 if (ride['ride_status'] == 'completed' && ride['rider_user_id'] != null)
                   IconButton(
                     tooltip: 'ড্রাইভারকে রেটিং দিন',
