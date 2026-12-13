@@ -11,6 +11,7 @@ class RideApi {
     required double pickupLng,
     required double destinationLat,
     required double destinationLng,
+    String? promoCode,
   }) async {
     final response = await _db.functions.invoke('create-ride', body: {
       'vehicle_type': vehicleType,
@@ -20,6 +21,7 @@ class RideApi {
       'pickup_lng': pickupLng,
       'destination_lat': destinationLat,
       'destination_lng': destinationLng,
+      'promo_code': promoCode?.trim(),
     });
     if (response.status < 200 || response.status >= 300) {
       throw Exception('Booking service failed: ${response.data}');
