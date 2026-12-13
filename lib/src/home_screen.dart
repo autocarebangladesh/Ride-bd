@@ -1823,6 +1823,7 @@ class _RiderPanelState extends State<RiderPanel> {
   bool uploadingDocument = false;
   StreamSubscription<Position>? locationSubscription;
   Timer? rideRefreshTimer;
+  Timer? gpsHeartbeatTimer;
 
   @override
   void initState() {
@@ -1836,6 +1837,7 @@ class _RiderPanelState extends State<RiderPanel> {
   void dispose() {
     locationSubscription?.cancel();
     rideRefreshTimer?.cancel();
+    gpsHeartbeatTimer?.cancel();
     rideId.dispose();
     vehicleBrand.dispose();
     vehicleModel.dispose();
@@ -1989,15 +1991,20 @@ class _RiderPanelState extends State<RiderPanel> {
         RideApi.updateRiderLocation(position.latitude, position.longitude).catchError((_) {});
       });
       rideRefreshTimer?.cancel();
+      gpsHeartbeatTimer?.cancel();
       await loadAvailableRides();
-      rideRefreshTimer = Timer.periodic(const Duration(seconds: 30), (_) async {
+      // Show newly-created nearby rides quickly while the driver keeps the app open.
+      rideRefreshTimer = Timer.periodic(
+        const Duration(seconds: 10),
+        (_) => loadAvailableRides(),
+      );
+      // Refresh last_seen even when the driver is stationary; accept checks
+      // require a recent GPS heartbeat.
+      gpsHeartbeatTimer = Timer.periodic(const Duration(seconds: 30), (_) async {
         try {
-          // Refresh last_seen even when the driver is stationary; matching and
-          // accept checks require a GPS heartbeat newer than two minutes.
           final position = await Geolocator.getCurrentPosition(locationSettings: gpsSettings);
           await RideApi.updateRiderLocation(position.latitude, position.longitude);
         } catch (_) {}
-        await loadAvailableRides();
       });
     } catch (e) {
       try { await RideApi.setRiderOnline(false); } catch (_) {}
@@ -2013,6 +2020,8 @@ class _RiderPanelState extends State<RiderPanel> {
     locationSubscription = null;
     rideRefreshTimer?.cancel();
     rideRefreshTimer = null;
+    gpsHeartbeatTimer?.cancel();
+    gpsHeartbeatTimer = null;
   }
 
   Future<void> loadAvailableRides() async {
