@@ -23,6 +23,7 @@
 - [x] Rider earnings, ১০% commission calculation trigger, commission summary and remittance request
 - [x] Admin summary, user/rider listing, vehicle review, fare and commission controls, cash payment verification, remittance review, SOS and notification tools
 - [x] User-scoped notification RLS
+- [x] Firebase device-token table created with owner-only RLS (FCM initialization and sending still pending Firebase owner config)
 - [x] Default commission_percent=10 inserted and verified
 - [x] Hardened search_path on SOS/support admin list functions
 - [x] Rider accept RPC now requires rider online, fresh GPS, approved matching vehicle and pickup within 15 km
@@ -48,7 +49,7 @@
 - [ ] Database currently has zero rides, payments, earnings and commission remittances, so transaction flow has not been verified with real test users.
 
 ## External dependencies / cannot be completed without owner setup
-- Firebase project and Android Firebase configuration for FCM push notifications
+- Firebase project and Android google-services.json for FCM push notifications; see docs/FIREBASE_PUSH_SETUP_BN.md
 - Owner-controlled Android signing key for release build
 - Real Android phone and test Rider account for GPS/background/battery tests
 - Test Customer, approved Rider/vehicle and Admin accounts for end-to-end transaction verification
