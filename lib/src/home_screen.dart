@@ -1095,6 +1095,35 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     }
   }
 
+  Future<void> shareCurrentTrip() async {
+    final contact = trustedContactPhone.text.trim();
+    if (contact.isEmpty) {
+      setState(() => result = 'আগে Profile থেকে Trusted Contact-এর ফোন নম্বর সংরক্ষণ করুন।');
+      return;
+    }
+    final ride = trackedRide;
+    if (ride == null) {
+      setState(() => result = 'আগে Ride ID দিয়ে আপনার চলমান রাইড ট্র্যাক করুন।');
+      return;
+    }
+    final rideId = trackingRideId.text.trim();
+    final lat = riderPoint?.latitude ?? double.tryParse(ride['pickup_lat']?.toString() ?? '');
+    final lng = riderPoint?.longitude ?? double.tryParse(ride['pickup_lng']?.toString() ?? '');
+    final mapLink = lat != null && lng != null
+        ? 'https://maps.google.com/?q=$lat,$lng'
+        : 'অবস্থান এখনো পাওয়া যায়নি';
+    final body = 'Ride BD Trip Update\\nRide ID: $rideId\\nStatus: ${ride['status'] ?? '—'}\\nPickup: ${ride['pickup_address'] ?? '—'}\\nDestination: ${ride['destination_address'] ?? '—'}\\nLatest location: $mapLink\\nএটি সর্বশেষ অবস্থানের লিংক; লাইভ লোকেশন নয়।';
+    final uri = Uri(scheme: 'sms', path: contact, queryParameters: {'body': body});
+    try {
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (mounted) setState(() => result = opened
+          ? 'Trusted Contact-এর জন্য Trip Details SMS খোলা হয়েছে। পাঠাতে Send চাপুন।'
+          : 'SMS অ্যাপ খোলা যায়নি।');
+    } catch (e) {
+      if (mounted) setState(() => result = 'Trip Details শেয়ার করা যায়নি: $e');
+    }
+  }
+
   String pointLabel(LatLng? point) => point == null
       ? 'এখনো নির্বাচন করা হয়নি'
       : '${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)}';
@@ -1510,6 +1539,12 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
             onPressed: loading ? null : sendEmergencySos,
             icon: const Icon(Icons.sos),
             label: const Text('জরুরি SOS পাঠান'),
+          ),
+        if (trackedRide != null && ['accepted', 'driver_arriving', 'in_progress'].contains(trackedRide!['status']))
+          OutlinedButton.icon(
+            onPressed: loading ? null : shareCurrentTrip,
+            icon: const Icon(Icons.share_location),
+            label: const Text('Trusted Contact-কে Trip Details পাঠান'),
           ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
