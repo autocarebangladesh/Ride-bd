@@ -43,6 +43,19 @@ class RideApi {
   static Future<dynamic> commissionSummary() =>
       _db.rpc('rbd_my_commission_summary');
 
+  static Future<String> submitCommission({
+    required double amount,
+    required String method,
+    String? reference,
+  }) async {
+    final result = await _db.rpc('rbd_submit_commission_remittance', params: {
+      'p_amount': amount,
+      'p_payment_method': method,
+      'p_transaction_reference': reference,
+    });
+    return result.toString();
+  }
+
   static Future<dynamic> adminSummary() =>
       _db.rpc('rbd_admin_dashboard_summary');
 }
