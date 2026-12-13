@@ -1,30 +1,29 @@
 # Ride BD — বাংলা সেটআপ
 
-## এই Repository
-GitHub: https://github.com/autocarebangladesh/Ride-bd
+Repository: https://github.com/autocarebangladesh/Ride-bd
 
-এটি Ride BD-এর আলাদা Flutter প্রজেক্ট। AutoCare Bangladesh-এর কোড বা Supabase প্রজেক্ট এখানে ব্যবহার করবেন না।
-
-## বর্তমান কোডে কী আছে
-- Flutter project configuration
-- Supabase initialization
-- Email/password sign up ও login
-- Login session screen
-- Logout
-
-## Android ফোন থেকে কোড দেখা
-GitHub Repository খুলে ফাইলের নাম চাপুন। কোড কপি করা যাবে। তবে Flutter APK build করতে Flutter SDK-সহ computer অথবা cloud build environment প্রয়োজন।
+## বর্তমান Starter
+- Supabase email/password sign-up ও login
+- Customer Bike/Car cash booking RPC
+- Pickup GPS: ফোনের foreground location permission নিয়ে বর্তমান latitude/longitude বসায়
+- Rider online/offline RPC, ride accept/status update
+- Rider commission summary এবং commission জমার অনুরোধ
+- Admin dashboard summary RPC
+- GitHub Actions দিয়ে Android debug APK build workflow
 
 ## Supabase configuration
-Supabase Dashboard → Ride BD project → Settings → API থেকে Project URL এবং publishable/anon key নিন।
+GitHub Repository → Settings → Secrets and variables → Actions-এ এই দুইটি Repository Secret যোগ করুন:
+- `SUPABASE_URL` = Ride BD Supabase project URL
+- `SUPABASE_ANON_KEY` = Ride BD public anon/publishable key
 
-কখনোই service_role/secret key, database password বা SMS secret Flutter app বা GitHub-এ দেবেন না।
+কখনোই service_role/secret key, database password বা SMS secret GitHub-এ দেবেন না।
 
-Build করার উদাহরণ:
-flutter pub get
-flutter run --dart-define=SUPABASE_URL=YOUR_PROJECT_URL --dart-define=SUPABASE_ANON_KEY=YOUR_PUBLIC_ANON_KEY
+## APK build
+GitHub → Actions → Build Ride BD Android APK → Run workflow।
+সফল হলে workflow artifact থেকে `ride-bd-debug-apk` ডাউনলোড করুন।
 
-## গুরুত্বপূর্ণ সীমাবদ্ধতা
-এই Starter এখনো সম্পূর্ণ Ride BD app নয়। Customer/Rider role resolver, booking UI, fare display, map routing, live/background GPS, push notification, admin dashboard, rider approval, support/SOS workflow, cash reconciliation এবং production security/device testing বাকি। এগুলো backend function-এর প্রকৃত schema ও permission যাচাই করে যুক্ত করতে হবে।
+## Android GPS permission
+`android/SETUP_ANDROID_PERMISSIONS.md` অনুসারে generated Flutter Android project-এর `AndroidManifest.xml`-এ foreground location permissions যোগ করতে হবে।
 
-কাস্টমার payment launch scope Cash-only। Rider platform commission remittance আলাদা হিসাব।
+## এখনও অসম্পূর্ণ
+এটি এখনও পূর্ণাঙ্গ ride-hailing app নয়। Destination-এর GPS manually দিতে হয়; Google Maps route/directions, road-distance fare, nearby available ride auto-list, background rider GPS, push notifications, full admin review/fare/user management UI, SOS escalation, production signing, legal/compliance review ও end-to-end testing বাকি। Backend ride fare বর্তমানে pickup/destination GPS-এর straight-line distance ব্যবহার করে।
