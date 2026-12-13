@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:geolocator_android/geolocator_android.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'ride_api.dart';
@@ -1394,6 +1395,7 @@ class _RiderPanelState extends State<RiderPanel> {
   bool loadingRiderHistory = false;
   List<dynamic> riderNotifications = [];
   bool loadingNotifications = false;
+  bool uploadingDocument = false;
   StreamSubscription<Position>? locationSubscription;
   Timer? rideRefreshTimer;
 
@@ -1410,6 +1412,43 @@ class _RiderPanelState extends State<RiderPanel> {
     commissionAmount.dispose();
     commissionReference.dispose();
     super.dispose();
+  }
+
+  Future<void> uploadRiderDocument(String documentType) async {
+    if (uploadingDocument) return;
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) throw Exception('আগে লগইন করুন।');
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+        maxWidth: 2200,
+      );
+      if (picked == null) return;
+      setState(() => uploadingDocument = true);
+      final bytes = await picked.readAsBytes();
+      if (bytes.isEmpty || bytes.length > 12 * 1024 * 1024) {
+        throw Exception('ছবির সাইজ ১২ MB-এর মধ্যে রাখুন।');
+      }
+      final path = '${user.id}/${documentType}_${DateTime.now().microsecondsSinceEpoch}.jpg';
+      await Supabase.instance.client.storage
+          .from('rbd-rider-documents')
+          .uploadBinary(path, bytes, fileOptions: const FileOptions(
+            contentType: 'image/jpeg',
+            upsert: false,
+          ));
+      await Supabase.instance.client.from('rbd_rider_documents').insert({
+        'rider_user_id': user.id,
+        'document_type': documentType,
+        'file_path': path,
+        'approval_status': 'pending',
+      });
+      if (mounted) setState(() => message = '${documentType.toUpperCase()} ডকুমেন্ট জমা হয়েছে। Admin যাচাই করবেন।');
+    } catch (e) {
+      if (mounted) setState(() => message = 'ডকুমেন্ট জমা হয়নি: $e');
+    } finally {
+      if (mounted) setState(() => uploadingDocument = false);
+    }
   }
 
   Future<void> startGpsAndMatching() async {
@@ -1625,6 +1664,29 @@ class _RiderPanelState extends State<RiderPanel> {
         if (v) { await startGpsAndMatching(); } else { await stopGpsAndMatching(); }
       }, v ? 'আপনি Online হয়েছেন' : 'আপনি Offline হয়েছেন'),
     ),
+    Card(child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('ড্রাইভার ডকুমেন্ট যাচাই', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        const Text('NID, Driving License ও Vehicle Registration-এর পরিষ্কার ছবি দিন।'),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          OutlinedButton.icon(
+            onPressed: uploadingDocument ? null : () => uploadRiderDocument('nid'),
+            icon: const Icon(Icons.badge_outlined), label: const Text('NID ছবি'),
+          ),
+          OutlinedButton.icon(
+            onPressed: uploadingDocument ? null : () => uploadRiderDocument('driving_license'),
+            icon: const Icon(Icons.credit_card), label: const Text('Driving License'),
+          ),
+          OutlinedButton.icon(
+            onPressed: uploadingDocument ? null : () => uploadRiderDocument('vehicle_registration'),
+            icon: const Icon(Icons.directions_car_outlined), label: const Text('Vehicle Registration'),
+          ),
+        ]),
+        if (uploadingDocument) const LinearProgressIndicator(),
+      ]),
+    )),
     const Divider(),
     Row(children: [Expanded(child: Text('কাছাকাছি রাইড (১৫ কিমির মধ্যে)', style: Theme.of(context).textTheme.titleMedium)), IconButton(onPressed: loadAvailableRides, icon: const Icon(Icons.refresh))]),
     if (availableRides.isEmpty) const Text('এখনো কোনো কাছাকাছি বুকিং নেই। Online ও GPS চালু রাখুন।'),
@@ -1695,6 +1757,7 @@ class AdminPanel extends StatefulWidget {
 class _AdminPanelState extends State<AdminPanel> {
   dynamic summary;
   List<dynamic> adminRiders = [], adminUsers = [], pendingVehicles = [], remittances = [], sosAlerts = [], pendingPayments = [], adminSupportTickets = [];
+  List<dynamic> adminRiderDocuments = [];
   final adminSearch = TextEditingController();
   final commissionPercentController = TextEditingController(text: '10');
   final notificationTitleController = TextEditingController();
@@ -1759,16 +1822,34 @@ class _AdminPanelState extends State<AdminPanel> {
           search: adminSearch.text.trim().isEmpty ? null : adminSearch.text.trim()),
         RideApi.adminPendingPayments(),
         Supabase.instance.client.rpc('rbd_admin_support_list_v1'),
+        Supabase.instance.client.from('rbd_rider_documents').select('id,rider_user_id,document_type,file_path,approval_status,created_at').order('created_at', ascending: false).limit(100),
       ]);
       if (!mounted) return;
       setState(() {
         adminRiders = results[0]; pendingVehicles = results[1];
         remittances = results[2]; sosAlerts = results[3]; adminUsers = results[4];
         pendingPayments = results[5]; adminSupportTickets = results[6];
+        adminRiderDocuments = results[7];
       });
     } catch (e) {
       if (mounted) setState(() => message = 'Admin Management লোড হয়নি: ' + e.toString());
     } finally { if (mounted) setState(() => managementLoading = false); }
+  }
+
+  Future<void> reviewRiderDocument(String id, String decision) async {
+    setState(() => loading = true);
+    try {
+      await Supabase.instance.client.rpc('rbd_review_rider_document', params: {
+        'p_document_id': id,
+        'p_decision': decision,
+      });
+      await loadManagement();
+      if (mounted) setState(() => message = 'Rider document ${decision} হয়েছে।');
+    } catch (e) {
+      if (mounted) setState(() => message = 'Document review হয়নি: $e');
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
   }
 
   Future<void> replySupportTicket(Map ticket) async {
@@ -1985,6 +2066,25 @@ class _AdminPanelState extends State<AdminPanel> {
       subtitle: Text((r['phone'] ?? 'ফোন নেই').toString() + ' · ' + (r['is_online'] == true ? 'Online' : 'Offline')),
     ))),
     Text('Pending Vehicle: ' + pendingVehicles.length.toString(), style: Theme.of(context).textTheme.titleMedium),
+    const SizedBox(height: 12),
+    Text('Rider Document Verification: ${adminRiderDocuments.length}', style: Theme.of(context).textTheme.titleMedium),
+    ...adminRiderDocuments.map((doc) => Card(child: ListTile(
+      leading: const Icon(Icons.verified_user_outlined),
+      title: Text('${doc['document_type']} · ${doc['approval_status']}'),
+      subtitle: Text('Rider ID: ${doc['rider_user_id']}'),
+      trailing: Wrap(spacing: 0, children: [
+        IconButton(
+          tooltip: 'Approve',
+          onPressed: loading || doc['approval_status'] == 'approved' ? null : () => reviewRiderDocument(doc['id'].toString(), 'approved'),
+          icon: const Icon(Icons.check_circle, color: Colors.green),
+        ),
+        IconButton(
+          tooltip: 'Reject',
+          onPressed: loading || doc['approval_status'] == 'rejected' ? null : () => reviewRiderDocument(doc['id'].toString(), 'rejected'),
+          icon: const Icon(Icons.cancel, color: Colors.red),
+        ),
+      ]),
+    ))),
     ...pendingVehicles.map((v) => Card(child: ListTile(
       title: Text('${v['vehicle_type']} · ${v['brand'] ?? ''} ${v['model'] ?? ''}'),
       subtitle: Text('${v['rider_name'] ?? 'Rider'} · ${v['phone'] ?? ''}\nরেজিস্ট্রেশন: ${v['registration_number'] ?? '—'}'),
