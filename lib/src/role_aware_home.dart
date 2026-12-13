@@ -72,17 +72,17 @@ class _RoleAwareHomeScreenState extends State<RoleAwareHomeScreen> {
     final tabs = <Widget>[];
     final destinations = <NavigationDestination>[];
 
-    if (rideBdAppRole != 'driver') {
+    if (rideBdAppRole != 'driver' && rideBdAppRole != 'admin') {
       tabs.add(const CustomerBookingPanel());
       destinations.add(const NavigationDestination(
         icon: Icon(Icons.directions_car), label: 'সম্মানিত যাত্রী'));
     }
-    if (rideBdAppRole != 'customer' && canRide) {
+    if (rideBdAppRole != 'customer' && rideBdAppRole != 'admin' && canRide) {
       tabs.add(const RiderPanel());
       destinations.add(const NavigationDestination(
         icon: Icon(Icons.two_wheeler), label: 'সম্মানিত ড্রাইভার'));
     }
-    if (rideBdAppRole == 'combined' && canAdmin) {
+    if ((rideBdAppRole == 'combined' || rideBdAppRole == 'admin') && canAdmin) {
       tabs.add(const AdminPanel());
       destinations.add(const NavigationDestination(
         icon: Icon(Icons.admin_panel_settings), label: 'Admin'));
@@ -158,7 +158,9 @@ class _WorkspaceShellState extends State<_WorkspaceShell> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(rideBdAppRole == 'driver'
+      title: Text(rideBdAppRole == 'admin'
+          ? 'Ride BD Admin'
+          : rideBdAppRole == 'driver'
           ? 'Ride BD সম্মানিত ড্রাইভার'
           : index == 0
               ? 'Ride BD – সম্মানিত যাত্রী'
