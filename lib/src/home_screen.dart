@@ -706,6 +706,7 @@ class _RiderPanelState extends State<RiderPanel> {
   String message = '';
   dynamic summary;
   List<dynamic> availableRides = [];
+  bool loadingAvailableRides = false;
   StreamSubscription<Position>? locationSubscription;
   Timer? rideRefreshTimer;
 
@@ -769,17 +770,29 @@ class _RiderPanelState extends State<RiderPanel> {
   }
 
   Future<void> loadAvailableRides() async {
+    if (loadingAvailableRides || !online) return;
+    loadingAvailableRides = true;
     try {
       final rows = await RideApi.availableRides();
-      if (mounted) setState(() => availableRides = rows);
-    } catch (_) {}
+      if (mounted) {
+        setState(() {
+          availableRides = rows;
+          message = rows.isEmpty ? '১৫ কিমির মধ্যে এখন কোনো নতুন রাইড নেই।' : 'কাছের ' + rows.length.toString() + 'টি রাইড পাওয়া গেছে।';
+        });
+      }
+    } catch (e) {
+      if (mounted && online) setState(() => message = 'রাইড খুঁজতে সমস্যা হয়েছে: ' + e.toString());
+    } finally {
+      loadingAvailableRides = false;
+    }
   }
 
   Future<void> acceptAvailableRide(String id) async {
     await runAction(() async {
       await RideApi.acceptRide(id);
-      await loadAvailableRides();
+      if (mounted) setState(() => availableRides.removeWhere((r) => r['ride_id'].toString() == id));
       rideId.text = id;
+      await loadAvailableRides();
     }, 'Ride গ্রহণ করা হয়েছে');
   }
 
