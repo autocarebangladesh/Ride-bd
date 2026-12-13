@@ -77,6 +77,8 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
   bool searchingPlaces = false;
   List<Map<String, dynamic>> pickupSuggestions = [];
   List<Map<String, dynamic>> destinationSuggestions = [];
+  List<dynamic> customerHistory = [];
+  bool loadingHistory = false;
 
   // Fast local Dhaka area suggestions appear from the first typed character.
   static const List<Map<String, dynamic>> _dhakaAreas = [
@@ -571,6 +573,68 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     refreshTrackedRide();
     trackingTimer = Timer.periodic(const Duration(seconds: 10), (_) => refreshTrackedRide());
   }
+  
+  Future<void> loadCustomerHistory() async {
+    setState(() => loadingHistory = true);
+    try {
+      final rows = await RideApi.customerRideHistory();
+      if (mounted) setState(() => customerHistory = rows);
+    } catch (e) {
+      if (mounted) setState(() => result = 'যাত্রার ইতিহাস পাওয়া যায়নি: $e');
+    } finally {
+      if (mounted) setState(() => loadingHistory = false);
+    }
+  }
+
+  Future<void> cancelCurrentRide() async {
+    final id = trackingRideId.text.trim();
+    if (id.isEmpty) {
+      setState(() => result = 'প্রথমে Ride ID দিন বা বুকিং করুন।');
+      return;
+    }
+    setState(() => loading = true);
+    try {
+      await RideApi.cancelRide(id);
+      trackingTimer?.cancel();
+      await refreshTrackedRide();
+      if (mounted) setState(() => result = 'আপনার Ride বাতিল করা হয়েছে।');
+    } catch (e) {
+      if (mounted) setState(() => result = 'Ride বাতিল করা যায়নি: $e');
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> sendEmergencySos() async {
+    setState(() => loading = true);
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        throw Exception('SOS পাঠানোর আগে ফোনের GPS চালু করুন।');
+      }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+        throw Exception('SOS-এর জন্য Location permission প্রয়োজন।');
+      }
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
+      );
+      final id = trackingRideId.text.trim();
+      final alertId = await RideApi.sendSos(
+        rideId: id.isEmpty ? null : id,
+        latitude: position.latitude,
+        longitude: position.longitude,
+        message: 'Customer emergency alert from Ride BD',
+      );
+      if (mounted) setState(() => result = 'SOS Alert Admin-এর কাছে পাঠানো হয়েছে। Alert ID: $alertId');
+    } catch (e) {
+      if (mounted) setState(() => result = 'SOS পাঠানো যায়নি: $e');
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
 
   String pointLabel(LatLng? point) => point == null
       ? 'এখনো নির্বাচন করা হয়নি'
@@ -781,6 +845,39 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
               icon: const Icon(Icons.refresh),
             ),
           )),
+        if (trackedRide != null && trackedRide!['status'] == 'requested')
+          OutlinedButton.icon(
+            onPressed: loading ? null : cancelCurrentRide,
+            icon: const Icon(Icons.cancel_outlined),
+            label: const Text('বুকিং বাতিল করুন'),
+          ),
+        if (trackedRide != null && ['accepted', 'driver_arriving', 'in_progress'].contains(trackedRide!['status']))
+          FilledButton.tonalIcon(
+            onPressed: loading ? null : sendEmergencySos,
+            icon: const Icon(Icons.sos),
+            label: const Text('জরুরি SOS পাঠান'),
+          ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: loadingHistory ? null : loadCustomerHistory,
+          icon: const Icon(Icons.history),
+          label: Text(loadingHistory ? 'ইতিহাস লোড হচ্ছে...' : 'আমার যাত্রার ইতিহাস'),
+        ),
+        ...customerHistory.take(10).map((ride) => Card(
+          child: ListTile(
+            leading: Icon(ride['vehicle_type'] == 'car' ? Icons.directions_car : Icons.two_wheeler),
+            title: Text('${ride['pickup_address']} → ${ride['destination_address']}', maxLines: 2, overflow: TextOverflow.ellipsis),
+            subtitle: Text('Status: ${ride['ride_status']} · ৳${ride['final_fare'] ?? ride['estimated_fare'] ?? '—'}'),
+            trailing: IconButton(
+              tooltip: 'এই Ride ট্র্যাক করুন',
+              icon: const Icon(Icons.gps_fixed),
+              onPressed: () {
+                trackingRideId.text = ride['ride_id'].toString();
+                startRideTracking();
+              },
+            ),
+          ),
+        )),
         const ListTile(
           contentPadding: EdgeInsets.zero,
           leading: Icon(Icons.payments_outlined),
