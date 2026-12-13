@@ -15,6 +15,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: '3.29.3'
       - name: Generate Android platform project
         run: flutter create --platforms=android --project-name ride_bd --org com.ridebd .
       - name: Add foreground GPS permissions
@@ -29,7 +30,7 @@ jobs:
               <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
           '''
           if "ACCESS_FINE_LOCATION" not in s:
-              s = s.replace(marker, permissions + "\n    " + marker, 1)
+              s = s.replace(marker, permissions + "\\n    " + marker, 1)
               p.write_text(s)
           PY
       - name: Install packages
@@ -39,8 +40,8 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          flutter build apk --debug \
-            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+          flutter build apk --debug \\
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \\
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
       - name: Upload APK artifact
         uses: actions/upload-artifact@v6
