@@ -1477,11 +1477,12 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
         const SizedBox(height: 18),
         Text('আপনার যাত্রা কোথায়?', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: const Color(0xFF32105E))),
         const SizedBox(height: 6),
-        const Text('Bike বা Car বেছে নিন, তারপর ম্যাপে Pickup ও Destination নির্বাচন করুন।', style: TextStyle(color: Color(0xFF78658F))),
+        const Text('Bike, CNG বা Car বেছে নিন, তারপর Pickup ও Destination নির্বাচন করুন।', style: TextStyle(color: Color(0xFF78658F))),
         const SizedBox(height: 14),
         SegmentedButton<String>(
           segments: const [
             ButtonSegment(value: 'bike', label: Text('Bike'), icon: Icon(Icons.two_wheeler)),
+            ButtonSegment(value: 'cng', label: Text('CNG'), icon: Icon(Icons.electric_rickshaw)),
             ButtonSegment(value: 'car', label: Text('Car'), icon: Icon(Icons.directions_car)),
           ],
           selected: {vehicle},
@@ -1854,7 +1855,7 @@ class _RiderPanelState extends State<RiderPanel> {
         hasPendingVehicle = pending;
         myVehicle = current.isEmpty ? null : current;
         if (myVehicle != null) {
-          vehicleType = myVehicle!['vehicle_type']?.toString() == 'car' ? 'car' : 'bike';
+          vehicleType = ['bike', 'car', 'cng'].contains(myVehicle!['vehicle_type']?.toString()) ? myVehicle!['vehicle_type'].toString() : 'bike';
           vehicleBrand.text = myVehicle!['brand']?.toString() ?? '';
           vehicleModel.text = myVehicle!['model']?.toString() ?? '';
           vehicleRegistration.text = myVehicle!['registration_number']?.toString() ?? '';
@@ -2139,6 +2140,7 @@ class _RiderPanelState extends State<RiderPanel> {
           SegmentedButton<String>(
             segments: const [
               ButtonSegment(value: 'bike', label: Text('Bike'), icon: Icon(Icons.two_wheeler)),
+              ButtonSegment(value: 'cng', label: Text('CNG'), icon: Icon(Icons.electric_rickshaw)),
               ButtonSegment(value: 'car', label: Text('Car'), icon: Icon(Icons.directions_car)),
             ],
             selected: {vehicleType},
@@ -2686,6 +2688,7 @@ class _AdminPanelState extends State<AdminPanel> {
     Text('ভাড়া নিয়ন্ত্রণ', style: Theme.of(context).textTheme.titleLarge),
     const Text('এই পরিবর্তন Customer App-এর পরবর্তী বুকিংয়ে কার্যকর হবে।'),
     fareEditor('bike', 'Bike'),
+    fareEditor('cng', 'CNG Auto-Rickshaw'),
     fareEditor('car', 'Car'),
     OutlinedButton(onPressed: loading ? null : loadFares, child: const Text('বর্তমান ভাড়া আবার লোড করুন')),
     if (message.isNotEmpty) SelectableText(message),
@@ -2728,7 +2731,7 @@ class _AdminPanelState extends State<AdminPanel> {
       ]),
     ))),
     ...pendingVehicles.map((v) => Card(child: ListTile(
-      title: Text('${v['vehicle_type']} · ${v['brand'] ?? ''} ${v['model'] ?? ''}'),
+      title: Text('${v['vehicle_type'] == 'cng' ? 'CNG Auto' : v['vehicle_type']} · ${v['brand'] ?? ''} ${v['model'] ?? ''}'),
       subtitle: Text('${v['rider_name'] ?? 'Rider'} · ${v['phone'] ?? ''}\nরেজিস্ট্রেশন: ${v['registration_number'] ?? '—'}'),
       isThreeLine: true,
       trailing: Wrap(children: [
