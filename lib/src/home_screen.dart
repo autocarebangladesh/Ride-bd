@@ -1821,6 +1821,7 @@ class _RiderPanelState extends State<RiderPanel> {
   void initState() {
     super.initState();
     loadMyVehicle();
+    loadRiderHistory();
     restoreOnlineState();
   }
 
