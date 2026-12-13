@@ -142,6 +142,7 @@ class RideBdAdminRewardsPanel extends StatefulWidget {
 class _RideBdAdminRewardsPanelState extends State<RideBdAdminRewardsPanel> {
   final percent = TextEditingController(text: '1');
   final cap = TextEditingController(text: '100');
+  final budget = TextEditingController(text: '30');
   final rides = [TextEditingController(text: '50'), TextEditingController(text: '100'), TextEditingController(text: '150')];
   final bonuses = [TextEditingController(text: '200'), TextEditingController(text: '500'), TextEditingController(text: '900')];
   bool enabled = false, customerEnabled = true, driverEnabled = true, loading = true, saving = false;
@@ -153,7 +154,7 @@ class _RideBdAdminRewardsPanelState extends State<RideBdAdminRewardsPanel> {
 
   @override
   void dispose() {
-    percent.dispose(); cap.dispose();
+    percent.dispose(); cap.dispose(); budget.dispose();
     for (final c in rides) { c.dispose(); }
     for (final c in bonuses) { c.dispose(); }
     super.dispose();
@@ -173,6 +174,7 @@ class _RideBdAdminRewardsPanelState extends State<RideBdAdminRewardsPanel> {
         driverEnabled = s['driver_enabled'] != false;
         percent.text = (s['customer_reward_percent'] ?? 1).toString();
         cap.text = (s['customer_monthly_cap'] ?? 100).toString();
+        budget.text = (s['rewards_budget_percent_of_commission'] ?? 30).toString();
         for (var i=0; i<3; i++) {
           if (i < tiers.length) {
             rides[i].text = tiers[i]['rides'].toString();
@@ -189,6 +191,7 @@ class _RideBdAdminRewardsPanelState extends State<RideBdAdminRewardsPanel> {
   Future<void> save() async {
     final p = double.tryParse(percent.text.trim());
     final c = double.tryParse(cap.text.trim());
+    final budgetPercent = double.tryParse(budget.text.trim());
     final tiers = <Map<String, dynamic>>[];
     for (var i=0; i<3; i++) {
       final r = int.tryParse(rides[i].text.trim());
@@ -199,7 +202,7 @@ class _RideBdAdminRewardsPanelState extends State<RideBdAdminRewardsPanel> {
       }
       tiers.add({'rides': r, 'bonus': b});
     }
-    if (p == null || p < 0 || p > 10 || c == null || c < 0) {
+    if (p == null || p < 0 || p > 10 || c == null || c < 0 || budgetPercent == null || budgetPercent < 0 || budgetPercent > 50) {
       setState(() => message = 'যাত্রীর রিওয়ার্ড % ০-১০ এবং মাসিক সীমা ০ বা বেশি দিন।');
       return;
     }
@@ -209,7 +212,7 @@ class _RideBdAdminRewardsPanelState extends State<RideBdAdminRewardsPanel> {
         'p_settings': {
           'enabled': enabled, 'customer_enabled': customerEnabled,
           'driver_enabled': driverEnabled, 'customer_reward_percent': p,
-          'customer_monthly_cap': c, 'driver_weekly_tiers': tiers,
+          'customer_monthly_cap': c, 'rewards_budget_percent_of_commission': budgetPercent, 'driver_weekly_tiers': tiers,
         },
       });
       await load();
@@ -260,6 +263,8 @@ class _RideBdAdminRewardsPanelState extends State<RideBdAdminRewardsPanel> {
             value: driverEnabled, onChanged: loading || saving ? null : (v) => setState(() => driverEnabled = v)),
           _field(percent, 'প্রতি সম্পন্ন রাইডে যাত্রীর রিওয়ার্ড (%)'),
           _field(cap, 'যাত্রীর মাসিক সর্বোচ্চ রিওয়ার্ড (৳)'),
+          _field(budget, 'Admin Commission-এর সর্বোচ্চ কত % অফার বাজেট (০–৫০%)'),
+          const Text('অফার বাজেট Commission আয়ের নির্ধারিত অংশের বেশি খরচ হতে দেবে না।', style: TextStyle(fontSize: 11, color: Colors.black54)),
           const Text('ড্রাইভারের সাপ্তাহিক টার্গেট ও বোনাস', style: TextStyle(fontWeight: FontWeight.w800)),
           for (var i=0; i<3; i++)
             Row(children: [
