@@ -2650,8 +2650,32 @@ class _AdminPanelState extends State<AdminPanel> {
 
   @override
   Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
-    Text('Admin Dashboard', style: Theme.of(context).textTheme.headlineSmall),
-    const Text('শুধু Admin role অনুমোদিত হলে backend এই তথ্য দেবে।'),
+    Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF082D68), Color(0xFF155EEF), Color(0xFF3985FF)],
+          begin: Alignment.topLeft, end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: const [BoxShadow(color: Color(0x22155EEF), blurRadius: 18, offset: Offset(0, 8))],
+      ),
+      child: Row(children: [
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+          Text('RIDE BD CONTROL CENTER', style: TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.1)),
+          SizedBox(height: 7),
+          Text('Admin Dashboard', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
+          SizedBox(height: 5),
+          Text('রাইড, ড্রাইভার, যাত্রী ও আয় নিয়ন্ত্রণ করুন', style: TextStyle(color: Colors.white, fontSize: 12)),
+        ])),
+        const SizedBox(width: 10),
+        Container(
+          width: 62, height: 62,
+          decoration: BoxDecoration(color: Colors.white.withValues(alpha: .16), borderRadius: BorderRadius.circular(20)),
+          child: const Icon(Icons.admin_panel_settings_rounded, color: Colors.white, size: 38),
+        ),
+      ]),
+    ),
     const SizedBox(height: 12),
     const RideBdAdminAdsPanel(),
     const Divider(height: 32),
