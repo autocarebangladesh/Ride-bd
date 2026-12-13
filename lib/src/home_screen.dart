@@ -781,7 +781,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
           final nearbyDrivers = (booking['nearby_drivers'] as num?)?.toInt() ?? 0;
           final pushSent = (booking['push_sent'] as num?)?.toInt() ?? 0;
           final driverNotice = pushSent > 0
-              ? ' · কাছের ${pushSent} জন ড্রাইভারকে অ্যালার্ট পাঠানো হয়েছে'
+              ? ' · কাছের ড্রাইভারদের ${pushSent}টি ডিভাইসে অ্যালার্ট পাঠানো হয়েছে'
               : nearbyDrivers > 0
                   ? ' · ড্রাইভার পাওয়া গেছে, তবে ফোনে অ্যালার্ট পৌঁছেনি'
                   : ' · এখন ১৫ কিমির মধ্যে অনলাইন ড্রাইভার নেই; বুকিং অপেক্ষমাণ';
