@@ -158,11 +158,13 @@ class _WorkspaceShellState extends State<_WorkspaceShell> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(index == 0
-          ? 'Ride BD – সম্মানিত যাত্রী'
-          : widget.destinations[index].label == 'সম্মানিত ড্রাইভার'
-              ? 'Ride BD সম্মানিত ড্রাইভার'
-              : 'Ride BD Admin'),
+      title: Text(rideBdAppRole == 'driver'
+          ? 'Ride BD সম্মানিত ড্রাইভার'
+          : index == 0
+              ? 'Ride BD – সম্মানিত যাত্রী'
+              : widget.destinations[index].label == 'সম্মানিত ড্রাইভার'
+                  ? 'Ride BD সম্মানিত ড্রাইভার'
+                  : 'Ride BD Admin'),
       actions: [
         IconButton(
           tooltip: 'অনুমতি আবার যাচাই',
