@@ -1821,6 +1821,7 @@ class _RiderPanelState extends State<RiderPanel> {
   void initState() {
     super.initState();
     loadMyVehicle();
+    restoreOnlineState();
   }
 
   @override
@@ -1870,6 +1871,24 @@ class _RiderPanelState extends State<RiderPanel> {
       if (mounted) setState(() => message = 'গাড়ির তথ্য লোড হয়নি: $e');
     } finally {
       if (mounted) setState(() => loadingVehicle = false);
+    }
+  }
+
+  Future<void> restoreOnlineState() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return;
+    try {
+      final row = await Supabase.instance.client
+          .from('rbd_rider_status')
+          .select('is_online')
+          .eq('rider_user_id', user.id)
+          .maybeSingle();
+      if (row?['is_online'] == true && mounted) {
+        setState(() => online = true);
+        await startGpsAndMatching();
+      }
+    } catch (_) {
+      // A failed restore must not block the driver dashboard.
     }
   }
 
@@ -1943,10 +1962,6 @@ class _RiderPanelState extends State<RiderPanel> {
       if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
         throw Exception('Rider GPS permission প্রয়োজন');
       }
-      if (permission != LocationPermission.always) {
-        await Geolocator.openAppSettings();
-        throw Exception('Background GPS চালাতে App Settings > Location থেকে “Allow all the time” দিন, তারপর আবার Online করুন।');
-      }
       if (!await Geolocator.isLocationServiceEnabled()) throw Exception('ফোনের GPS চালু করুন');
       final gpsSettings = AndroidSettings(
         accuracy: LocationAccuracy.high,
@@ -1967,7 +1982,15 @@ class _RiderPanelState extends State<RiderPanel> {
       });
       rideRefreshTimer?.cancel();
       await loadAvailableRides();
-      rideRefreshTimer = Timer.periodic(const Duration(seconds: 10), (_) => loadAvailableRides());
+      rideRefreshTimer = Timer.periodic(const Duration(seconds: 30), (_) async {
+        try {
+          // Refresh last_seen even when the driver is stationary; matching and
+          // accept checks require a GPS heartbeat newer than two minutes.
+          final position = await Geolocator.getCurrentPosition(locationSettings: gpsSettings);
+          await RideApi.updateRiderLocation(position.latitude, position.longitude);
+        } catch (_) {}
+        await loadAvailableRides();
+      });
     } catch (e) {
       try { await RideApi.setRiderOnline(false); } catch (_) {}
       if (mounted) setState(() {
@@ -2007,6 +2030,7 @@ class _RiderPanelState extends State<RiderPanel> {
       await RideApi.acceptRide(id);
       if (mounted) setState(() => availableRides.removeWhere((r) => r['ride_id'].toString() == id));
       rideId.text = id;
+      await loadRiderHistory();
       await loadAvailableRides();
     }, 'Ride গ্রহণ করা হয়েছে');
   }
@@ -2233,6 +2257,28 @@ class _RiderPanelState extends State<RiderPanel> {
       isThreeLine: true,
       trailing: FilledButton(onPressed: loading ? null : () => acceptAvailableRide(ride['ride_id'].toString()), child: const Text('Accept')),
     ))),
+    ...riderHistory.where((ride) =>
+      ['accepted', 'driver_arriving', 'in_progress'].contains(ride['ride_status'])
+    ).map((ride) => Card(
+      color: const Color(0xFFEAF2FF),
+      child: ListTile(
+        leading: const CircleAvatar(
+          backgroundColor: Color(0xFF155EEF),
+          child: Icon(Icons.route_rounded, color: Colors.white),
+        ),
+        title: const Text('আপনার চলমান Ride', style: TextStyle(fontWeight: FontWeight.w800)),
+        subtitle: Text(
+          '${ride['pickup_address']} → ${ride['destination_address']}\\nStatus: ${ride['ride_status']}',
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: IconButton(
+          tooltip: 'এই Ride পরিচালনা করুন',
+          icon: const Icon(Icons.open_in_new),
+          onPressed: () => setState(() => rideId.text = ride['ride_id'].toString()),
+        ),
+      ),
+    )),
     const Divider(),
     const Text('Ride পরিচালনা', style: TextStyle(fontWeight: FontWeight.bold)),
     TextField(controller: rideId, decoration: const InputDecoration(labelText: 'Ride ID', border: OutlineInputBorder())),
