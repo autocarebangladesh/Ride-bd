@@ -32,7 +32,7 @@ drop policy if exists "Ride BD admins manage ad campaigns" on public.rbd_ad_camp
 create policy "Ride BD admins manage ad campaigns" on public.rbd_ad_campaigns for all to authenticated
 using (public.rbd_is_admin()) with check (public.rbd_is_admin());
 create or replace function public.rbd_record_ad_event_v1(p_ad_id uuid, p_event text)
-returns void language plpgsql security invoker set search_path = '' as $$
+returns void language plpgsql security definer set search_path = '' as $
 begin
   if p_event not in ('impression','click') then raise exception 'Invalid ad event'; end if;
   update public.rbd_ad_campaigns
@@ -41,6 +41,6 @@ begin
   where id = p_ad_id and is_active = true and now() >= starts_at and now() < ends_at;
 end;
 $$;
-revoke all on function public.rbd_record_ad_event_v1(uuid,text) from public;
+revoke all on function public.rbd_record_ad_event_v1(uuid,text) from public, authenticated;
 grant execute on function public.rbd_record_ad_event_v1(uuid,text) to anon, authenticated;
 comment on table public.rbd_ad_campaigns is 'Ride BD paid sponsor campaigns; only live active ads are publicly readable.';
