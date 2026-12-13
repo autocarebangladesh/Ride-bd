@@ -1,5 +1,5 @@
 name: ride_bd
-description: Ride BD customer and rider app starter
+description: Ride BD customer and rider app
 publish_to: "none"
 version: 0.1.0+1
 
@@ -11,6 +11,8 @@ dependencies:
     sdk: flutter
   supabase_flutter: ^2.8.0
   geolocator: ^13.0.2
+  flutter_map: ^7.0.2
+  latlong2: ^0.9.1
 
 dev_dependencies:
   flutter_test:
