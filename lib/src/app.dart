@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'role_aware_home.dart';
 
+const rideBdAppRole = String.fromEnvironment('RIDE_BD_APP_ROLE', defaultValue: 'customer');
+
 
 class RideBdBrandMark extends StatelessWidget {
   const RideBdBrandMark({super.key, this.size = 48});
@@ -48,7 +50,7 @@ class RideBdApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Ride BD – সম্মানিত যাত্রী',
+    title: rideBdAppRole == 'driver' ? 'Ride BD সম্মানিত ড্রাইভার' : 'Ride BD – সম্মানিত যাত্রী',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF087F5B), brightness: Brightness.light),
