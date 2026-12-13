@@ -2,6 +2,46 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'role_aware_home.dart';
 
+
+class RideBdBrandMark extends StatelessWidget {
+  const RideBdBrandMark({super.key, this.size = 48});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(
+        colors: [Color(0xFF0AB581), Color(0xFF075B45)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      borderRadius: BorderRadius.circular(size * .30),
+      border: Border.all(color: Colors.white.withValues(alpha: .35), width: 1.2),
+      boxShadow: [
+        BoxShadow(color: const Color(0xFF075B45).withValues(alpha: .22), blurRadius: size * .18, offset: Offset(0, size * .08)),
+      ],
+    ),
+    child: Stack(
+      alignment: Alignment.center,
+      children: [
+        Icon(Icons.route_rounded, color: Colors.white, size: size * .64),
+        Positioned(
+          right: size * .10,
+          bottom: size * .08,
+          child: Container(
+            width: size * .30,
+            height: size * .30,
+            decoration: BoxDecoration(color: const Color(0xFFFFD166), shape: BoxShape.circle, border: Border.all(color: const Color(0xFF075B45), width: 1.4)),
+            child: Icon(Icons.arrow_forward_rounded, color: const Color(0xFF123B32), size: size * .19),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 class RideBdApp extends StatelessWidget {
   const RideBdApp({super.key, this.configurationMissing = false});
   final bool configurationMissing;
@@ -46,6 +86,18 @@ class RideBdApp extends StatelessWidget {
       ),
     ),
     home: configurationMissing ? const _ConfigurationScreen() : const _SessionRouter(),
+  );
+}
+
+class _LoginVehicleBadge extends StatelessWidget {
+  const _LoginVehicleBadge({required this.icon, required this.label});
+  final IconData icon;
+  final String label;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+    decoration: BoxDecoration(color: Colors.white.withValues(alpha: .14), borderRadius: BorderRadius.circular(30), border: Border.all(color: Colors.white.withValues(alpha: .25))),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, color: Colors.white, size: 18), const SizedBox(width: 6), Text(label, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: .8))]),
   );
 }
 
@@ -192,7 +244,7 @@ class _LoginScreenState extends State<_LoginScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Row(mainAxisSize: MainAxisSize.min, children: [
-      Container(width: 38, height: 38, decoration: BoxDecoration(color: const Color(0xFF087F5B), borderRadius: BorderRadius.circular(13)), child: const Icon(Icons.route_rounded, color: Colors.white, size: 23)),
+      Container(width: 38, height: 38, decoration: BoxDecoration(color: const Color(0xFF087F5B), borderRadius: BorderRadius.circular(13)), child: const RideBdBrandMark(size: 38)),
       const SizedBox(width: 10), const Text('Ride BD'),
     ])),
     body: ListView(padding: const EdgeInsets.all(24), children: [
@@ -203,11 +255,17 @@ class _LoginScreenState extends State<_LoginScreen> {
           borderRadius: BorderRadius.circular(26),
         ),
         child: Column(children: [
-          Container(width: 76, height: 76, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .16), borderRadius: BorderRadius.circular(24)), child: const Icon(Icons.route_rounded, color: Colors.white, size: 43)),
+          Container(width: 76, height: 76, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .16), borderRadius: BorderRadius.circular(24)), child: const RideBdBrandMark(size: 76)),
           const SizedBox(height: 13),
           const Text('Ride BD', style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: .4)),
           const SizedBox(height: 5),
           const Text('আপনার যাত্রা, আমাদের দায়িত্ব', style: TextStyle(color: Colors.white, fontSize: 14)),
+          const SizedBox(height: 16),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            _LoginVehicleBadge(icon: Icons.two_wheeler_rounded, label: 'BIKE'),
+            const SizedBox(width: 12),
+            _LoginVehicleBadge(icon: Icons.directions_car_rounded, label: 'CAR'),
+          ]),
         ]),
       ),
       const SizedBox(height: 24),
