@@ -192,11 +192,11 @@ class _WorkspaceShellState extends State<_WorkspaceShell> {
             Text(rideBdAppRole == 'admin'
                 ? 'Ride BD Admin'
                 : rideBdAppRole == 'driver'
-                    ? 'Ride BD Driver'
+                    ? 'Ride BD সম্মানিত ড্রাইভার'
                     : safeIndex == 0
                         ? 'Ride BD'
                         : widget.destinations[safeIndex].label == 'সম্মানিত ড্রাইভার'
-                            ? 'Ride BD Driver' : 'Ride BD Admin',
+                            ? 'Ride BD সম্মানিত ড্রাইভার' : 'Ride BD Admin',
               style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
             Text(rideBdAppRole == 'driver' ? 'সম্মানিত ড্রাইভার' :
                 rideBdAppRole == 'admin' ? 'Admin Dashboard' : 'সম্মানিত যাত্রী',
