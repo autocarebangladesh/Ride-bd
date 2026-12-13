@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:geolocator_android/geolocator_android.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'ride_api.dart';
@@ -730,11 +731,26 @@ class _RiderPanelState extends State<RiderPanel> {
       if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
         throw Exception('Rider GPS permission প্রয়োজন');
       }
+      if (permission != LocationPermission.always) {
+        await Geolocator.openAppSettings();
+        throw Exception('Background GPS চালাতে App Settings > Location থেকে “Allow all the time” দিন, তারপর আবার Online করুন।');
+      }
       if (!await Geolocator.isLocationServiceEnabled()) throw Exception('ফোনের GPS চালু করুন');
-      final first = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high));
+      const gpsSettings = AndroidSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 30,
+        intervalDuration: Duration(seconds: 10),
+        foregroundNotificationConfig: ForegroundNotificationConfig(
+          notificationTitle: 'Ride BD Rider GPS',
+          notificationText: 'আপনি Online আছেন — Rider অবস্থান আপডেট হচ্ছে',
+          enableWakeLock: true,
+          setOngoing: true,
+        ),
+      );
+      final first = await Geolocator.getCurrentPosition(locationSettings: gpsSettings);
       await RideApi.updateRiderLocation(first.latitude, first.longitude);
       await locationSubscription?.cancel();
-      locationSubscription = Geolocator.getPositionStream(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 30)).listen((position) {
+      locationSubscription = Geolocator.getPositionStream(locationSettings: gpsSettings).listen((position) {
         RideApi.updateRiderLocation(position.latitude, position.longitude).catchError((_) {});
       });
       rideRefreshTimer?.cancel();
