@@ -50,8 +50,6 @@ jobs:
           app_gradle = Path("android/app/build.gradle.kts")
           if app_gradle.exists():
               text = app_gradle.read_text()
-              if 'ndkVersion = "27.0.12077973"' not in text:
-                  text = text.replace("android {", 'android {\n    ndkVersion = "27.0.12077973"', 1)
               if "com.google.gms.google-services" not in text:
                   text, count = re.subn(r"plugins\s*\{", 'plugins {\n    id("com.google.gms.google-services")', text, count=1)
                   if count != 1:
@@ -162,79 +160,9 @@ jobs:
               exit 1
             fi
           done
-      - name: Check Android release signing secrets
-        id: signing
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "Release signing secrets are not configured; debug APKs only."
-          fi
-      - name: Configure optional Android release signing
-        if: steps.signing.outputs.enabled == 'true'
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          set -e
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/ride-bd-release.jks
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("android/app/build.gradle.kts")
-          s = p.read_text()
-          if "create(\"release\")" not in s:
-              signing = '''
-              signingConfigs {
-                  create("release") {
-                      storeFile = file("ride-bd-release.jks")
-                      storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                      keyAlias = System.getenv("ANDROID_KEY_ALIAS")
-                      keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
-                  }
-              }
-              '''
-              s = s.replace("    buildTypes {", signing + "\n    buildTypes {", 1)
-          s = s.replace('''    buildTypes {
-        release {''', '''    buildTypes {
-        release {
-            signingConfig = signingConfigs.getByName("release")''', 1)
-          p.write_text(s)
-          PY
-      - name: Build signed release bundles when signing secrets are configured
-        if: steps.signing.outputs.enabled == 'true'
-        env:
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-        run: |
-          set -e
-          for role in customer driver; do
-            if [ "$role" = "driver" ]; then
-              if [ "$DRIVER_FIREBASE_CONFIG" != "true" ]; then
-                echo "Skipping Driver AAB: Driver Firebase config is missing."
-                continue
-              fi
-              cp firebase/google-services-driver.json android/app/google-services.json
-            else
-              cp firebase/google-services.json android/app/google-services.json
-            fi
-            flutter build appbundle --release --flavor "$role" \\
-              --dart-define=RIDE_BD_APP_ROLE="$role" \\
-              --dart-define=SUPABASE_URL="https://xjcinxqubjpgbncwalrc.supabase.co" \\
-              --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
-          done
-      - name: Upload APK and optional AAB artifacts
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v6
         with:
-          name: ride-bd-android-builds
-          path: |
-            build/app/outputs/flutter-apk/app-*-debug.apk
-            build/app/outputs/bundle/*Release/*.aab
-          if-no-files-found: warn
+          name: ride-bd-customer-driver-debug-apks
+          path: build/app/outputs/flutter-apk/app-*-debug.apk
           retention-days: 7
