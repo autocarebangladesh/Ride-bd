@@ -2102,7 +2102,7 @@ class _RiderPanelState extends State<RiderPanel> {
     Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFF123B32), Color(0xFF087F5B)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        gradient: const LinearGradient(colors: [Color(0xFF123B82), Color(0xFF155EEF)], begin: Alignment.topLeft, end: Alignment.bottomRight),
         borderRadius: BorderRadius.circular(22),
       ),
       child: Row(children: [
@@ -2174,7 +2174,7 @@ class _RiderPanelState extends State<RiderPanel> {
     ...riderNotifications.take(5).map((item) => Card(
       child: ListTile(
         leading: Icon(item['is_read'] == true ? Icons.notifications_none : Icons.notifications_active,
-          color: item['is_read'] == true ? Colors.grey : const Color(0xFF087F5B)),
+          color: item['is_read'] == true ? Colors.grey : const Color(0xFF155EEF)),
         title: Text(item['title']?.toString() ?? 'Notification'),
         subtitle: Text(item['message']?.toString() ?? ''),
         trailing: item['is_read'] == true ? null : IconButton(
