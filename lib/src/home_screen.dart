@@ -1089,9 +1089,9 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [Color(0xFF075B45), Color(0xFF0A9A70)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+            gradient: const LinearGradient(colors: [Color(0xFF123B82), Color(0xFF155EEF)], begin: Alignment.topLeft, end: Alignment.bottomRight),
             borderRadius: BorderRadius.circular(24),
-            boxShadow: const [BoxShadow(color: Color(0x22075B45), blurRadius: 16, offset: Offset(0, 7))],
+            boxShadow: const [BoxShadow(color: Color(0x22155EEF), blurRadius: 18, offset: Offset(0, 8))],
           ),
           child: Row(children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
