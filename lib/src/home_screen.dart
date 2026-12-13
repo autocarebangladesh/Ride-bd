@@ -19,6 +19,35 @@ class RideHomeScreen extends StatefulWidget {
 
 class _RideHomeScreenState extends State<RideHomeScreen> {
   int tab = 0;
+
+  Widget _legacyTab(IconData icon, String label, int value) {
+    final selected = tab == value;
+    return Expanded(
+      child: InkWell(
+        onTap: () => setState(() => tab = value),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: selected
+                  ? Theme.of(context).colorScheme.primary
+                  : Theme.of(context).colorScheme.onSurfaceVariant),
+              const SizedBox(height: 3),
+              Text(label, style: TextStyle(
+                fontSize: 11,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
+              )),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = const [CustomerBookingPanel(), RiderPanel(), AdminPanel()];
@@ -32,14 +61,16 @@ class _RideHomeScreenState extends State<RideHomeScreen> {
         )],
       ),
       body: pages[tab],
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: tab,
-        onDestinationSelected: (v) => setState(() => tab = v),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.directions_car), label: 'Customer'),
-          NavigationDestination(icon: Icon(Icons.two_wheeler), label: 'Rider'),
-          NavigationDestination(icon: Icon(Icons.admin_panel_settings), label: 'Admin'),
-        ],
+      // Legacy combined workspace: custom bar avoids NavigationBar's
+      // minimum-destination assertion and keeps the three sections reachable.
+      bottomNavigationBar: BottomAppBar(
+        child: Row(
+          children: [
+            _legacyTab(Icons.directions_car, 'Customer', 0),
+            _legacyTab(Icons.two_wheeler, 'Rider', 1),
+            _legacyTab(Icons.admin_panel_settings, 'Admin', 2),
+          ],
+        ),
       ),
     );
   }
