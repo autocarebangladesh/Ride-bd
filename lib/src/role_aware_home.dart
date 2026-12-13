@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'home_screen.dart';
+import 'firebase_push_service.dart';
 import 'ride_api.dart';
 
 const rideBdAppRole = String.fromEnvironment('RIDE_BD_APP_ROLE', defaultValue: 'combined');
@@ -122,7 +123,7 @@ class _RoleAwareHomeScreenState extends State<RoleAwareHomeScreen> {
               label: const Text('আবার যাচাই করুন'),
             ),
             TextButton.icon(
-              onPressed: () => Supabase.instance.client.auth.signOut(),
+              onPressed: () => RideBdPushService.signOut(),
               icon: const Icon(Icons.logout),
               label: const Text('লগআউট'),
             ),
@@ -211,7 +212,7 @@ class _WorkspaceShellState extends State<_WorkspaceShell> {
         ),
         IconButton(
           tooltip: 'লগআউট',
-          onPressed: () => Supabase.instance.client.auth.signOut(),
+          onPressed: () => RideBdPushService.signOut(),
           icon: const Icon(Icons.logout_rounded),
         ),
         const SizedBox(width: 4),
@@ -416,7 +417,7 @@ class _RiderApplicationScreenState extends State<_RiderApplicationScreen> {
       actions: [
         IconButton(
           tooltip: 'লগআউট',
-          onPressed: () => Supabase.instance.client.auth.signOut(),
+          onPressed: () => RideBdPushService.signOut(),
           icon: const Icon(Icons.logout),
         ),
       ],
