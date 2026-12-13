@@ -36,6 +36,12 @@ jobs:
             echo "DRIVER_FIREBASE_CONFIG=false" >> "$GITHUB_ENV"
             echo "::warning::Driver Firebase config missing; Customer APK will build, Driver APK will wait for firebase/google-services-driver.json."
           fi
+          if [ -f firebase/google-services-admin.json ]; then
+            echo "ADMIN_FIREBASE_CONFIG=true" >> "$GITHUB_ENV"
+          else
+            echo "ADMIN_FIREBASE_CONFIG=false" >> "$GITHUB_ENV"
+            echo "::warning::Admin APK will wait for firebase/google-services-admin.json. Admin web dashboard is built separately."
+          fi
           python3 - <<'PY'
           from pathlib import Path
           import re
@@ -145,6 +151,12 @@ jobs:
                 continue
               fi
               cp firebase/google-services-driver.json android/app/google-services.json
+            elif [ "$role" = "admin" ]; then
+              if [ "$ADMIN_FIREBASE_CONFIG" != "true" ]; then
+                echo "Skipping Admin APK: add firebase/google-services-admin.json after registering com.ridebd.admin in Firebase."
+                continue
+              fi
+              cp firebase/google-services-admin.json android/app/google-services.json
             else
               cp firebase/google-services.json android/app/google-services.json
             fi
@@ -211,6 +223,12 @@ jobs:
                 continue
               fi
               cp firebase/google-services-driver.json android/app/google-services.json
+            elif [ "$role" = "admin" ]; then
+              if [ "$ADMIN_FIREBASE_CONFIG" != "true" ]; then
+                echo "Skipping Admin release: firebase/google-services-admin.json is missing."
+                continue
+              fi
+              cp firebase/google-services-admin.json android/app/google-services.json
             else
               cp firebase/google-services.json android/app/google-services.json
             fi
