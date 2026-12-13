@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'ad_widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -31,7 +32,8 @@ class _RideHomeScreenState extends State<RideHomeScreen> {
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            children: [
+            children: 
+    const RideBdAdBanner(audience: 'driver'),[
               Icon(icon, color: selected
                   ? Theme.of(context).colorScheme.primary
                   : Theme.of(context).colorScheme.onSurfaceVariant),
@@ -1233,6 +1235,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        const RideBdAdBanner(audience: 'customer'),
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
@@ -2597,6 +2600,9 @@ class _AdminPanelState extends State<AdminPanel> {
   Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
     Text('Admin Dashboard', style: Theme.of(context).textTheme.headlineSmall),
     const Text('শুধু Admin role অনুমোদিত হলে backend এই তথ্য দেবে।'),
+    const SizedBox(height: 12),
+    const RideBdAdminAdsPanel(),
+    const Divider(height: 32),
     const SizedBox(height: 12),
     FilledButton(onPressed: loading ? null : load, child: Text(loading ? 'লোড হচ্ছে...' : 'Dashboard Summary')),
     if (summary != null) SelectableText(summary.toString()),
