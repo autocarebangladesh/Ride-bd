@@ -1269,7 +1269,7 @@ class AdminPanel extends StatefulWidget {
 
 class _AdminPanelState extends State<AdminPanel> {
   dynamic summary;
-  List<dynamic> adminRiders = [], adminUsers = [], pendingVehicles = [], remittances = [], sosAlerts = [];
+  List<dynamic> adminRiders = [], adminUsers = [], pendingVehicles = [], remittances = [], sosAlerts = [], pendingPayments = [];
   final adminSearch = TextEditingController();
   final commissionPercentController = TextEditingController(text: '10');
   final notificationTitleController = TextEditingController();
@@ -1332,11 +1332,13 @@ class _AdminPanelState extends State<AdminPanel> {
         RideApi.adminSosAlerts(),
         RideApi.adminUsers(role: userRoleFilter == 'all' ? null : userRoleFilter,
           search: adminSearch.text.trim().isEmpty ? null : adminSearch.text.trim()),
+        RideApi.adminPendingPayments(),
       ]);
       if (!mounted) return;
       setState(() {
         adminRiders = results[0]; pendingVehicles = results[1];
         remittances = results[2]; sosAlerts = results[3]; adminUsers = results[4];
+        pendingPayments = results[5];
       });
     } catch (e) {
       if (mounted) setState(() => message = 'Admin Management লোড হয়নি: ' + e.toString());
@@ -1361,6 +1363,19 @@ class _AdminPanelState extends State<AdminPanel> {
       if (mounted) setState(() => message = 'Commission ' + decision + ' হয়েছে।');
     } catch (e) { if (mounted) setState(() => message = e.toString()); }
     finally { if (mounted) setState(() => loading = false); }
+  }
+
+  Future<void> verifyCustomerPayment(String id, String decision) async {
+    setState(() { loading = true; });
+    try {
+      await RideApi.adminVerifyPayment(id, decision);
+      await loadManagement();
+      if (mounted) setState(() => message = 'Customer cash payment ' + decision + ' হিসেবে সংরক্ষণ হয়েছে।');
+    } catch (e) {
+      if (mounted) setState(() => message = 'Payment update হয়নি: $e');
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
   }
 
   Future<void> saveCommissionPercent() async {
@@ -1524,6 +1539,27 @@ class _AdminPanelState extends State<AdminPanel> {
         IconButton(onPressed: loading ? null : () => reviewRemittance(m['remittance_id'].toString(), 'paid'), icon: const Icon(Icons.check, color: Colors.green)),
         IconButton(onPressed: loading ? null : () => reviewRemittance(m['remittance_id'].toString(), 'rejected'), icon: const Icon(Icons.close, color: Colors.red)),
       ]) : Text(m['payment_status'].toString()),
+    ))),
+    const Divider(height: 32),
+    Text('Customer Cash Payment Verification', style: Theme.of(context).textTheme.titleLarge),
+    const Text('Rider-এর কাছ থেকে নগদ ভাড়া পাওয়ার বিষয়টি যাচাই করে তারপর Paid করুন।'),
+    Text('Pending payment: ${pendingPayments.length}'),
+    ...pendingPayments.map((p) => Card(child: ListTile(
+      title: Text('${p['customer_name'] ?? 'Customer'} · ৳${p['amount']}'),
+      subtitle: Text('Ride: ${p['ride_id']} · ${p['payment_method']} · ${p['payment_status']}'),
+      isThreeLine: true,
+      trailing: Wrap(children: [
+        IconButton(
+          tooltip: 'Cash received / Paid',
+          onPressed: loading ? null : () => verifyCustomerPayment(p['payment_id'].toString(), 'paid'),
+          icon: const Icon(Icons.check_circle, color: Colors.green),
+        ),
+        IconButton(
+          tooltip: 'Payment failed',
+          onPressed: loading ? null : () => verifyCustomerPayment(p['payment_id'].toString(), 'failed'),
+          icon: const Icon(Icons.cancel, color: Colors.red),
+        ),
+      ]),
     ))),
     const Divider(height: 32),
     Text('Customer / User Management', style: Theme.of(context).textTheme.titleLarge),
