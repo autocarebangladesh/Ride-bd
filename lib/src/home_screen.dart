@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:geolocator/geolocator.dart';
 import 'ride_api.dart';
 
 class RideHomeScreen extends StatefulWidget {
@@ -52,6 +53,35 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
   String vehicle = 'bike';
   bool loading = false;
   String result = '';
+  bool locating = false;
+
+  Future<void> useCurrentLocation() async {
+    setState(() { locating = true; result = ''; });
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) throw Exception('ফোনের Location/GPS চালু করুন।');
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied) throw Exception('Location permission দেওয়া হয়নি।');
+      if (permission == LocationPermission.deniedForever) throw Exception('Phone Settings থেকে Ride BD-এর Location permission চালু করুন।');
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
+      );
+      if (mounted) {
+        setState(() {
+          pLat.text = position.latitude.toStringAsFixed(7);
+          pLng.text = position.longitude.toStringAsFixed(7);
+          result = 'Pickup GPS নেওয়া হয়েছে। Pickup ঠিকানাটি লিখে দিন।';
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => result = 'GPS পাওয়া যায়নি: $e');
+    } finally {
+      if (mounted) setState(() => locating = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -100,7 +130,12 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     const SizedBox(height: 14),
     field('Pickup ঠিকানা', pickup),
     field('Destination ঠিকানা', destination),
-    const Text('GPS Coordinates (এখন ম্যানুয়ালি দিতে হবে)', style: TextStyle(fontWeight: FontWeight.bold)),
+    const Text('Pickup GPS', style: TextStyle(fontWeight: FontWeight.bold)),
+    OutlinedButton.icon(
+      onPressed: locating ? null : useCurrentLocation,
+      icon: const Icon(Icons.my_location),
+      label: Text(locating ? 'GPS নেওয়া হচ্ছে...' : 'আমার বর্তমান Pickup Location নিন'),
+    ),
     field('Pickup Latitude', pLat, type: TextInputType.number),
     field('Pickup Longitude', pLng, type: TextInputType.number),
     field('Destination Latitude', dLat, type: TextInputType.number),
@@ -109,7 +144,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     FilledButton(onPressed: loading ? null : book, child: Text(loading ? 'অপেক্ষা করুন...' : 'বুকিং অনুরোধ পাঠান')),
     if (result.isNotEmpty) SelectableText(result),
     const SizedBox(height: 12),
-    const Text('নোট: এখানে এখনো Google Maps, স্বয়ংক্রিয় GPS বা রাস্তার দূরত্ব/ভাড়া দেখানো নেই। Backend-এর straight-line distance অনুযায়ী ভাড়া হিসাব হয়।'),
+    const Text('নোট: Pickup GPS ফোন থেকে নেওয়া যায়। Destination GPS এখনো ম্যানুয়ালি দিতে হবে। Google Maps route, background GPS ও road-distance fare এখনো যুক্ত হয়নি। Backend বর্তমানে straight-line distance দিয়ে আনুমানিক ভাড়া হিসাব করে।'),
   ]);
 }
 
