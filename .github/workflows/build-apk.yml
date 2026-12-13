@@ -72,13 +72,41 @@ jobs:
               raise SystemExit("Generated android/app/build.gradle.kts not found")
 
           manifest = Path("android/app/src/main/AndroidManifest.xml")
-          text = manifest.read_text()
-          if "android.permission.POST_NOTIFICATIONS" not in text:
-              text = text.replace("<application", '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application', 1)
-          channel_meta = '<meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="ride_bd_notifications" />'
-          if channel_meta not in text:
-              text = text.replace("<application", "<application\n        " + channel_meta, 1)
-          manifest.write_text(text)
+          import xml.etree.ElementTree as ET
+
+          android_ns = "http://schemas.android.com/apk/res/android"
+          ET.register_namespace("android", android_ns)
+          tree = ET.parse(manifest)
+          root = tree.getroot()
+          application = root.find("application")
+          if application is None:
+              raise SystemExit("AndroidManifest.xml has no <application> element")
+
+          required_permissions = [
+              "android.permission.INTERNET",
+              "android.permission.POST_NOTIFICATIONS",
+          ]
+          existing_permissions = {
+              node.get(f"{{{android_ns}}}name")
+              for node in root.findall("uses-permission")
+          }
+          for permission in required_permissions:
+              if permission not in existing_permissions:
+                  ET.SubElement(root, "uses-permission", {f"{{{android_ns}}}name": permission})
+
+          channel_name = "com.google.firebase.messaging.default_notification_channel_id"
+          channel_exists = any(
+              node.get(f"{{{android_ns}}}name") == channel_name
+              for node in application.findall("meta-data")
+          )
+          if not channel_exists:
+              ET.SubElement(application, "meta-data", {
+                  f"{{{android_ns}}}name": channel_name,
+                  f"{{{android_ns}}}value": "ride_bd_notifications",
+              })
+
+          tree.write(manifest, encoding="utf-8", xml_declaration=True)
+          ET.parse(manifest)  # Fail the workflow immediately if the result is not valid XML.
           PY
       - name: Add foreground GPS permissions
         run: |
