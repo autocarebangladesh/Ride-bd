@@ -202,9 +202,9 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     final d = destinationPoint;
     final fare = fareSettings[vehicle];
     if (p == null || d == null || fare == null) return null;
-    final distanceKm = Geolocator.distanceBetween(
+    final distanceKm = routeKm ?? (Geolocator.distanceBetween(
       p.latitude, p.longitude, d.latitude, d.longitude,
-    ) / 1000;
+    ) / 1000);
     final base = (fare['base_fare'] as num).toDouble();
     final perKm = (fare['per_km'] as num).toDouble();
     final perMinute = (fare['per_minute'] as num).toDouble();
@@ -516,7 +516,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     }
     setState(() { loading = true; result = ''; });
     try {
-      final id = await RideApi.createRide(
+      final booking = await RideApi.createRide(
         vehicleType: vehicle,
         pickup: pickup.text.trim().isEmpty
             ? 'Map location (${p.latitude.toStringAsFixed(5)}, ${p.longitude.toStringAsFixed(5)})'
@@ -528,11 +528,13 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
         pickupLng: p.longitude,
         destinationLat: d.latitude,
         destinationLng: d.longitude,
-        estimatedMinutes: (routeMinutes ?? 0).toDouble(),
       );
+      final id = booking['ride_id'].toString();
       if (mounted) {
         setState(() {
-          result = 'বুকিং অনুরোধ তৈরি হয়েছে। Ride ID: $id';
+          routeKm = (booking['distance_km'] as num?)?.toDouble() ?? routeKm;
+          routeMinutes = (booking['estimated_minutes'] as num?)?.toInt() ?? routeMinutes;
+          result = 'বুকিং তৈরি হয়েছে। Ride ID: $id · দূরত্ব: ${booking['distance_km']} কিমি · আনুমানিক ভাড়া: ৳${booking['estimated_fare']}';
           trackingRideId.text = id;
           trackedRide = null;
           riderPoint = null;
@@ -805,7 +807,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
           Card(child: ListTile(
             leading: const Icon(Icons.payments_outlined),
             title: Text('আনুমানিক ভাড়া: ৳${estimatedFare!.toStringAsFixed(0)}'),
-            subtitle: const Text('বেস ভাড়া ও সরলরেখার দূরত্ব অনুযায়ী প্রাথমিক হিসাব। চূড়ান্ত ভাড়া সার্ভার নির্ধারণ করবে।'),
+            subtitle: const Text('রাস্তার রুট ও আনুমানিক সময় ধরে প্রাথমিক হিসাব। বুকিংয়ের সময় সার্ভার রুট-দূরত্ব দিয়ে ভাড়া নিশ্চিত করবে।'),
           )),
         const SizedBox(height: 8),
         Card(
