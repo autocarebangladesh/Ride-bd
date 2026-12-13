@@ -157,6 +157,33 @@ class RideApi {
     await _db.rpc('rbd_admin_set_commission', params: {'p_percent': percent});
   }
 
+  static Future<List<dynamic>> adminPromoCodes() async =>
+      List<dynamic>.from(await _db.rpc('rbd_admin_list_promo_codes') as List);
+
+  static Future<String> adminUpsertPromoCode({
+    required String code,
+    required String discountType,
+    required double discountValue,
+    required double minimumFare,
+    double? maxDiscount,
+    int? usageLimit,
+    bool isActive = true,
+  }) async {
+    final result = await _db.rpc('rbd_admin_upsert_promo_code', params: {
+      'p_code': code,
+      'p_discount_type': discountType,
+      'p_discount_value': discountValue,
+      'p_max_discount': maxDiscount,
+      'p_minimum_fare': minimumFare,
+      'p_usage_limit': usageLimit,
+      'p_per_user_limit': 1,
+      'p_starts_at': null,
+      'p_ends_at': null,
+      'p_is_active': isActive,
+    });
+    return result.toString();
+  }
+
   static Future<List<dynamic>> adminSosAlerts() async =>
       List<dynamic>.from(await _db.rpc('rbd_admin_sos_list_v1') as List);
 
