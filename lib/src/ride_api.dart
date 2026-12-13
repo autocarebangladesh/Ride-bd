@@ -58,4 +58,30 @@ class RideApi {
 
   static Future<dynamic> adminSummary() =>
       _db.rpc('rbd_admin_dashboard_summary');
+
+  static Future<List<dynamic>> publicFares() async {
+    final data = await _db.rpc('rbd_get_public_fares');
+    return List<dynamic>.from(data as List);
+  }
+
+  static Future<List<dynamic>> adminFares() async {
+    final data = await _db.rpc('rbd_admin_get_fares_v2');
+    return List<dynamic>.from(data as List);
+  }
+
+  static Future<void> updateFare({
+    required String vehicleType,
+    required double baseFare,
+    required double perKm,
+    required double perMinute,
+    required double minimumFare,
+  }) async {
+    await _db.rpc('rbd_admin_update_fare_v2', params: {
+      'p_vehicle_type': vehicleType,
+      'p_base_fare': baseFare,
+      'p_per_km': perKm,
+      'p_per_minute': perMinute,
+      'p_minimum_fare': minimumFare,
+    });
+  }
 }
