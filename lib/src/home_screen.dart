@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'ad_widgets.dart';
-import 'rewards_widgets.dart';
+import 'rewards_widgets.dart'; // Customer, driver, and Admin offer panels
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
