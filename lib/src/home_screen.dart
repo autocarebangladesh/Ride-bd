@@ -1593,7 +1593,7 @@ class _AdminPanelState extends State<AdminPanel> {
   Future<void> loadManagement() async {
     setState(() { managementLoading = true; });
     try {
-      final results = await Future.wait([
+      final results = await Future.wait<dynamic>([
         RideApi.adminRiders(),
         RideApi.adminPendingVehicles(),
         RideApi.adminRemittances(),
