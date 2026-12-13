@@ -119,6 +119,47 @@ Deno.serve(async (req: Request) => {
       .single();
     if (insertError) throw insertError;
 
+    // Notify nearby online riders with an approved vehicle of the requested type.
+    // Push failure must never fail a successfully-created booking.
+    try {
+      const [{ data: online }, { data: approved }] = await Promise.all([
+        admin.from("rbd_rider_status")
+          .select("rider_user_id,current_lat,current_lng,last_seen")
+          .eq("is_online", true)
+          .gt("last_seen", new Date(Date.now() - 2 * 60 * 1000).toISOString()),
+        admin.from("rbd_vehicles")
+          .select("user_id")
+          .eq("vehicle_type", vehicleType)
+          .eq("approval_status", "approved"),
+      ]);
+      const approvedIds = new Set((approved ?? []).map((v: any) => v.user_id));
+      const nearbyIds = (online ?? []).filter((r: any) => {
+        if (!approvedIds.has(r.rider_user_id) || r.current_lat == null || r.current_lng == null) return false;
+        const rad = (v: number) => v * Math.PI / 180;
+        const dLat = rad(pickupLat - Number(r.current_lat));
+        const dLng = rad(pickupLng - Number(r.current_lng));
+        const a = Math.sin(dLat / 2) ** 2 +
+          Math.cos(rad(Number(r.current_lat))) * Math.cos(rad(pickupLat)) *
+          Math.sin(dLng / 2) ** 2;
+        const km = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return km <= 15;
+      }).map((r: any) => r.rider_user_id);
+      if (nearbyIds.length) {
+        await fetch(`${url}/functions/v1/send-push`, {
+          method: "POST",
+          headers: { "Authorization": `Bearer ${serviceKey}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            user_ids: nearbyIds,
+            title: "নতুন Ride Request",
+            message: `নতুন ${vehicleType === "bike" ? "Bike" : "Car"} রাইড এসেছে। কাছাকাছি থাকলে অ্যাপে দেখুন।`,
+            data: { type: "new_ride", ride_id: ride.id },
+          }),
+        });
+      }
+    } catch (_) {
+      // Keep booking successful even if push service is temporarily unavailable.
+    }
+
     return json({
       ride_id: ride.id,
       distance_km: Math.round(distanceKm * 100) / 100,
