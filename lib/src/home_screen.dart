@@ -1020,7 +1020,11 @@ class _RiderPanelState extends State<RiderPanel> {
       await loadAvailableRides();
       rideRefreshTimer = Timer.periodic(const Duration(seconds: 10), (_) => loadAvailableRides());
     } catch (e) {
-      if (mounted) setState(() => message = 'GPS/Matching চালু হয়নি: $e');
+      try { await RideApi.setRiderOnline(false); } catch (_) {}
+      if (mounted) setState(() {
+        online = false;
+        message = 'GPS/Matching চালু হয়নি, তাই আপনাকে Offline করা হয়েছে: $e';
+      });
     }
   }
 
@@ -1253,7 +1257,7 @@ class _RiderPanelState extends State<RiderPanel> {
       finally { if (mounted) setState(() => loading = false); }
     }, child: const Text('কমিশন জমার অনুরোধ পাঠান')),
     if (message.isNotEmpty) SelectableText(message),
-    const Text('নোট: কমিশন জমার অনুরোধ যুক্ত হয়েছে। GPS/background location ও ride request auto-list এখনো যুক্ত হয়নি।'),
+    const Text('নোট: Rider Online থাকলে Background GPS ও কাছাকাছি Ride matching চালু থাকবে। কমিশন সাপ্তাহিকভাবে জমা দিন।'),
   ]);
 }
 
