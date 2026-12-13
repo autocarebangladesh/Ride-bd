@@ -139,6 +139,11 @@ Deno.serve(async (req: Request) => {
       discountAmount = Number(promoResult?.discount_amount ?? 0);
     }
 
+    let nearbyDriverCount = 0;
+    let pushSent = 0;
+    let pushFailed = 0;
+    let pushError: string | null = null;
+
     // Notify nearby online riders with an approved vehicle of the requested type.
     // Push failure must never fail a successfully-created booking.
     try {
@@ -164,8 +169,9 @@ Deno.serve(async (req: Request) => {
         const km = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
         return km <= 15;
       }).map((r: any) => r.rider_user_id);
+      nearbyDriverCount = nearbyIds.length;
       if (nearbyIds.length) {
-        await fetch(`${url}/functions/v1/send-push`, {
+        const pushResponse = await fetch(`${url}/functions/v1/send-push`, {
           method: "POST",
           headers: { "apikey": serviceKey, "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -175,8 +181,19 @@ Deno.serve(async (req: Request) => {
             data: { type: "new_ride", ride_id: ride.id },
           }),
         });
+        const pushResult = await pushResponse.json().catch(() => ({}));
+        pushSent = Number(pushResult.sent ?? 0);
+        pushFailed = Number(pushResult.failed ?? 0);
+        if (!pushResponse.ok || pushResult.error) {
+          pushError = "Push service unavailable";
+        } else if (pushSent === 0) {
+          pushError = String(pushResult.reason ?? "No active driver device token");
+        }
+      } else {
+        pushError = "No nearby online approved driver";
       }
     } catch (_) {
+      pushError = "Push service temporarily unavailable";
       // Keep booking successful even if push service is temporarily unavailable.
     }
 
@@ -189,6 +206,10 @@ Deno.serve(async (req: Request) => {
       discount_amount: discountAmount,
       promo_code: promoCode || null,
       payment_method: "cash",
+      nearby_drivers: nearbyDriverCount,
+      push_sent: pushSent,
+      push_failed: pushFailed,
+      push_error: pushError,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unexpected server error";
