@@ -2011,14 +2011,24 @@ class _RiderPanelState extends State<RiderPanel> {
       if (picked == null) return;
       setState(() => uploadingDocument = true);
       final bytes = await picked.readAsBytes();
-      if (bytes.isEmpty || bytes.length > 12 * 1024 * 1024) {
-        throw Exception('ছবির সাইজ ১২ MB-এর মধ্যে রাখুন।');
+      if (bytes.isEmpty || bytes.length > 10 * 1024 * 1024) {
+        throw Exception('ছবির সাইজ ১০ MB-এর মধ্যে রাখুন।');
       }
-      final path = '${user.id}/${documentType}_${DateTime.now().microsecondsSinceEpoch}.jpg';
+      final extension = picked.name.split('.').last.toLowerCase();
+      final mime = switch (extension) {
+        'jpg' || 'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        _ => '',
+      };
+      if (mime.isEmpty) {
+        throw Exception('শুধু JPG, PNG অথবা WEBP ডকুমেন্ট আপলোড করুন।');
+      }
+      final path = '${user.id}/${documentType}_${DateTime.now().microsecondsSinceEpoch}.$extension';
       await Supabase.instance.client.storage
           .from('rbd-rider-documents')
-          .uploadBinary(path, bytes, fileOptions: const FileOptions(
-            contentType: 'image/jpeg',
+          .uploadBinary(path, bytes, fileOptions: FileOptions(
+            contentType: mime,
             upsert: false,
           ));
       await Supabase.instance.client.from('rbd_rider_documents').insert({
