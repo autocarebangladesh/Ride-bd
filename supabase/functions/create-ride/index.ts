@@ -43,6 +43,7 @@ Deno.serve(async (req: Request) => {
     const pickupLng = Number(body.pickup_lng);
     const destinationLat = Number(body.destination_lat);
     const destinationLng = Number(body.destination_lng);
+    const promoCode = String(body.promo_code ?? "").trim().toUpperCase().slice(0, 32);
 
     if (!["bike", "car"].includes(vehicleType)) return json({ error: "Invalid vehicle type" }, 400);
     if (!pickup || !destination || pickup.length > 500 || destination.length > 500) {
@@ -112,12 +113,31 @@ Deno.serve(async (req: Request) => {
         destination_lat: destinationLat,
         destination_lng: destinationLng,
         estimated_fare: estimatedFare,
+        original_fare: estimatedFare,
+        discount_amount: 0,
         payment_method: "cash",
         status: "requested",
       })
       .select("id")
       .single();
     if (insertError) throw insertError;
+
+    let finalFare = estimatedFare;
+    let discountAmount = 0;
+    if (promoCode) {
+      const { data: promoResult, error: promoError } = await admin.rpc("rbd_apply_promo_to_ride", {
+        p_ride_id: ride.id,
+        p_customer_id: userId,
+        p_code: promoCode,
+        p_original_fare: estimatedFare,
+      });
+      if (promoError) {
+        await admin.from("rbd_rides").delete().eq("id", ride.id).eq("customer_user_id", userId);
+        return json({ error: promoError.message || "Promo code could not be applied" }, 400);
+      }
+      finalFare = Number(promoResult?.final_fare ?? estimatedFare);
+      discountAmount = Number(promoResult?.discount_amount ?? 0);
+    }
 
     // Notify nearby online riders with an approved vehicle of the requested type.
     // Push failure must never fail a successfully-created booking.
@@ -164,7 +184,10 @@ Deno.serve(async (req: Request) => {
       ride_id: ride.id,
       distance_km: Math.round(distanceKm * 100) / 100,
       estimated_minutes: minutes,
-      estimated_fare: estimatedFare,
+      estimated_fare: finalFare,
+      original_fare: estimatedFare,
+      discount_amount: discountAmount,
+      promo_code: promoCode || null,
       payment_method: "cash",
     });
   } catch (error) {
