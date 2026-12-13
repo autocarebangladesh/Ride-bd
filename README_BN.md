@@ -1,29 +1,50 @@
-# Ride BD — বাংলা সেটআপ
+# Ride BD — বাংলা সেটআপ ও বর্তমান অবস্থা
 
-Repository: https://github.com/autocarebangladesh/Ride-bd
+Repository: https://github.com/autocarebangladesh/Ride-bd  
+Web app: https://autocarebangladesh.github.io/Ride-bd/
 
-## বর্তমান Starter
-- Supabase email/password sign-up ও login
-- Customer Bike/Car cash booking RPC
-- Pickup GPS: ফোনের foreground location permission নিয়ে বর্তমান latitude/longitude বসায়
-- Rider online/offline RPC, ride accept/status update
-- Rider commission summary এবং commission জমার অনুরোধ
-- Admin dashboard summary RPC
-- GitHub Actions দিয়ে Android debug APK build workflow
+## অ্যাপের নির্ধারিত নিয়ম
+- Bike ও Car বুকিং
+- Customer payment: Cash only
+- Admin commission: ১০% (Admin Dashboard থেকে পরিবর্তনযোগ্য)
+- Rider commission জমা দেবে; Admin তা যাচাই করবে
+- Ride BD-এর Supabase project আলাদা। AutoCare Bangladesh-এর project/database/repository পরিবর্তন করা হবে না।
 
-## Supabase configuration
-GitHub Repository → Settings → Secrets and variables → Actions-এ এই দুইটি Repository Secret যোগ করুন:
-- `SUPABASE_URL` = Ride BD Supabase project URL
-- `SUPABASE_ANON_KEY` = Ride BD public anon/publishable key
+## বর্তমানে কোডে থাকা সুবিধা
+- Supabase email/password signup ও login এবং role অনুযায়ী Customer/Rider/Admin workspace
+- Bike/Car booking; server-side Bangladesh coordinate validation, OSRM road-route distance/ETA ও server-side fare calculation
+- Pickup/destination map ও বাংলা/ইংরেজি জায়গার suggestion
+- Customer ride history, ride tracking refresh, cancellation, SOS ও in-app notification inbox
+- Rider online/offline, approved vehicle অনুযায়ী available ride list, ride accept/status update, history, foreground GPS service, SOS ও in-app notification inbox
+- Rider earning/commission summary ও commission remittance request
+- Admin dashboard summary, rider/user list, vehicle approval, fare control, ১০% commission control, cash payment verification, commission remittance review, SOS ও notification tools
+- Supabase create-ride Edge Function সক্রিয় এবং JWT verification চালু
+- Notification table-এ user-scoped RLS policy
 
-কখনোই service_role/secret key, database password বা SMS secret GitHub-এ দেবেন না।
+## Build অবস্থা (১৩-১২-২০২৬-এ সর্বশেষ যাচাই)
+- Web Build: সফল
+- GitHub Pages deploy: সফল
+- Android debug APK: Build workflow তখনও চলমান; সফল artifact পাওয়া না পর্যন্ত APK প্রস্তুত বলা যাবে না।
 
-## APK build
-GitHub → Actions → Build Ride BD Android APK → Run workflow।
-সফল হলে workflow artifact থেকে `ride-bd-debug-apk` ডাউনলোড করুন।
+## নিরাপত্তা ও ডেটাবেস যাচাই
+- Default commission ১০% setting ডেটাবেসে বসানো ও যাচাই করা হয়েছে।
+- SOS/Admin support read functions-এর search_path harden করা হয়েছে।
+- Rider rides, ratings ও document-upload policy-তে auth UID evaluation optimize করা হয়েছে।
+- Duplicate rider-earnings index বাদ দেওয়া হয়েছে।
+- সর্বশেষ security check-এ critical issue পাওয়া যায়নি।
+- কিছু warning এখনও আছে: authenticated-only SECURITY DEFINER RPC-গুলোর role check আলাদা করে পর্যালোচনা করতে হবে; public fare RPC শুধু fare fields প্রকাশ করে; কয়েকটি SELECT policy-তে multiple permissive policy warning আছে।
+- Leaked-password protection এখনও বন্ধ; Supabase Auth settings থেকে enable করতে হবে (এই feature Pro plan বা তার উপরে পাওয়া যায়)।
+- Database-এ বাস্তব ride/payment/earning/remittance record এখনো নেই; তাই real transaction test সম্পন্ন হয়নি।
 
-## Android GPS permission
-`android/SETUP_ANDROID_PERMISSIONS.md` অনুসারে generated Flutter Android project-এর `AndroidManifest.xml`-এ foreground location permissions যোগ করতে হবে।
+## Launch-এর আগে বাকি
+- Android debug APK build সফল হওয়া এবং artifact যাচাই
+- Customer → Rider accept → arriving → in progress → completed → cash payment → commission পুরো flow test
+- Customer/Rider/Admin test account দিয়ে cancellation, SOS, payment ও permission abuse test
+- বাস্তব Android ফোনে background/foreground GPS, “Allow all the time”, battery restriction ও force-stop আচরণ পরীক্ষা
+- Firebase project/configuration ও device-token setup করে push notification যোগ করা
+- Public OSRM route service-এর rate-limit/traffic limitation বিবেচনায় production routing provider নির্ধারণ
+- Signed release APK/AAB: মালিকের নিয়ন্ত্রণে থাকা signing key প্রয়োজন
+- Privacy policy, Terms, support contact, Play Store এবং Bangladesh regulatory/compliance review
 
-## এখনও অসম্পূর্ণ
-এটি এখনও পূর্ণাঙ্গ ride-hailing app নয়। Destination-এর GPS manually দিতে হয়; Google Maps route/directions, road-distance fare, nearby available ride auto-list, background rider GPS, push notifications, full admin review/fare/user management UI, SOS escalation, production signing, legal/compliance review ও end-to-end testing বাকি। Backend ride fare বর্তমানে pickup/destination GPS-এর straight-line distance ব্যবহার করে।
+## জরুরি নিরাপত্তা
+কখনো Supabase service_role/secret key, database password, SMS secret বা Android signing key GitHub source-এ commit করবেন না। Client app-এ কেবল public anon/publishable key ব্যবহার করতে হবে; sensitive action backend authorization দিয়ে সুরক্ষিত থাকবে।
