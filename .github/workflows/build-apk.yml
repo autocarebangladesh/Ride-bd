@@ -105,6 +105,11 @@ jobs:
                       applicationId = "com.ridebd.driver"
                       resValue("string", "app_name", "Ride BD সম্মানিত ড্রাইভার")
                   }
+                  create("admin") {
+                      dimension = "rideRole"
+                      applicationId = "com.ridebd.admin"
+                      resValue("string", "app_name", "Ride BD Admin")
+                  }
               }
           '''
               if "buildTypes {" not in s:
@@ -133,7 +138,7 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
           set -e
-          for role in customer driver; do
+          for role in customer driver admin; do
             if [ "$role" = "driver" ]; then
               if [ "$DRIVER_FIREBASE_CONFIG" != "true" ]; then
                 echo "Skipping Driver APK: Firebase config has not been added."
@@ -199,7 +204,7 @@ jobs:
                         'signingConfig = signingConfigs.getByName("rideBdRelease")')
           p.write_text(s)
           PY
-          for role in customer driver; do
+          for role in customer driver admin; do
             if [ "$role" = "driver" ]; then
               if [ "$DRIVER_FIREBASE_CONFIG" != "true" ]; then
                 echo "Skipping Driver release: firebase/google-services-driver.json is missing."
