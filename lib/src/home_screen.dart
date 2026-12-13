@@ -1360,6 +1360,12 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
             ],
           ),
         ),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
                 const Divider(height: 26),
                 const Text('বন্ধুকে Ride BD-তে আমন্ত্রণ করুন', style: TextStyle(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 6),
