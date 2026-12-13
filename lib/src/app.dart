@@ -11,8 +11,39 @@ class RideBdApp extends StatelessWidget {
     title: 'Ride BD',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF087F5B)),
+      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF087F5B), brightness: Brightness.light),
+      scaffoldBackgroundColor: const Color(0xFFF4F7F6),
       useMaterial3: true,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Color(0xFFF4F7F6), foregroundColor: Color(0xFF123B32),
+        centerTitle: false, elevation: 0, scrolledUnderElevation: 1,
+        titleTextStyle: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: Color(0xFF123B32)),
+      ),
+      cardTheme: CardThemeData(
+        color: Colors.white, elevation: 1.5, shadowColor: Color(0x1A123B32),
+        margin: EdgeInsets.symmetric(vertical: 7),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20))),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true, fillColor: Colors.white,
+        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide(color: Color(0xFFDCE7E3))),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide(color: Color(0xFFDCE7E3))),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide(color: Color(0xFF087F5B), width: 1.7)),
+      ),
+      filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
+        backgroundColor: Color(0xFF087F5B), foregroundColor: Colors.white,
+        minimumSize: Size(52, 52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
+        textStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+      )),
+      outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(
+        foregroundColor: Color(0xFF087F5B), minimumSize: Size(48, 48),
+        side: BorderSide(color: Color(0xFFB8D4CA)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(15))),
+      )),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: Colors.white, indicatorColor: Color(0xFFD9F2E8),
+      ),
     ),
     home: configurationMissing ? const _ConfigurationScreen() : const _SessionRouter(),
   );
@@ -160,12 +191,29 @@ class _LoginScreenState extends State<_LoginScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Ride BD')),
+    appBar: AppBar(title: Row(mainAxisSize: MainAxisSize.min, children: [
+      Container(width: 38, height: 38, decoration: BoxDecoration(color: const Color(0xFF087F5B), borderRadius: BorderRadius.circular(13)), child: const Icon(Icons.route_rounded, color: Colors.white, size: 23)),
+      const SizedBox(width: 10), const Text('Ride BD'),
+    ])),
     body: ListView(padding: const EdgeInsets.all(24), children: [
-      const Icon(Icons.two_wheeler, size: 64),
-      Text(signup ? 'নতুন Customer অ্যাকাউন্ট' : 'লগইন', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
+      Container(
+        padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(colors: [Color(0xFF075B45), Color(0xFF0A9A70)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+          borderRadius: BorderRadius.circular(26),
+        ),
+        child: Column(children: [
+          Container(width: 76, height: 76, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .16), borderRadius: BorderRadius.circular(24)), child: const Icon(Icons.route_rounded, color: Colors.white, size: 43)),
+          const SizedBox(height: 13),
+          const Text('Ride BD', style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: .4)),
+          const SizedBox(height: 5),
+          const Text('আপনার যাত্রা, আমাদের দায়িত্ব', style: TextStyle(color: Colors.white, fontSize: 14)),
+        ]),
+      ),
+      const SizedBox(height: 24),
+      Text(signup ? 'নতুন Customer অ্যাকাউন্ট' : 'স্বাগতম!', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: const Color(0xFF123B32))),
       const SizedBox(height: 8),
-      Text(signup ? 'আপনার তথ্য দিয়ে Ride BD-তে যোগ দিন' : 'আপনার Ride BD অ্যাকাউন্টে প্রবেশ করুন', textAlign: TextAlign.center),
+      Text(signup ? 'আপনার তথ্য দিয়ে Ride BD-তে যোগ দিন' : 'লগইন করে আপনার পরবর্তী যাত্রা শুরু করুন', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF687A74))),
       const SizedBox(height: 20),
       if (signup) ...[
         TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: decoration('আপনার পুরো নাম')),
