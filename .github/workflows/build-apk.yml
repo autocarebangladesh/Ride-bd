@@ -77,7 +77,7 @@ jobs:
               text = text.replace("<application", '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application', 1)
           channel_meta = '<meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="ride_bd_notifications" />'
           if channel_meta not in text:
-              text = text.replace("<application", "<application\\n        " + channel_meta, 1)
+              text = text.replace("<application", "<application\n        " + channel_meta, 1)
           manifest.write_text(text)
           PY
       - name: Add foreground GPS permissions
