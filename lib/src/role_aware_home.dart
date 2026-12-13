@@ -190,11 +190,15 @@ class _WorkspaceShellState extends State<_WorkspaceShell> {
         ),
       Expanded(child: IndexedStack(index: index, children: widget.pages)),
     ]),
-    bottomNavigationBar: NavigationBar(
-      selectedIndex: index,
-      onDestinationSelected: (value) => setState(() => index = value),
-      destinations: widget.destinations,
-    ),
+    // Flutter NavigationBar requires at least two destinations.
+    // For a single available workspace, hide the bar instead of crashing.
+    bottomNavigationBar: widget.destinations.length >= 2
+        ? NavigationBar(
+            selectedIndex: index.clamp(0, widget.destinations.length - 1),
+            onDestinationSelected: (value) => setState(() => index = value),
+            destinations: widget.destinations,
+          )
+        : null,
   );
 }
 
