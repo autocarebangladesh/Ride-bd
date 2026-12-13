@@ -160,9 +160,67 @@ jobs:
               exit 1
             fi
           done
-      - name: Upload APK artifact
+      - name: Build signed release APK and AAB when keystore secrets are configured
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          set -e
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "Release signing skipped: add the four ANDROID_KEYSTORE_* GitHub Secrets to enable signed APK/AAB builds."
+            exit 0
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/ride-bd-release.jks
+          test -s android/app/ride-bd-release.jks
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle.kts")
+          s = p.read_text()
+          if "create(\"rideBdRelease\")" not in s:
+              signing = '''
+              signingConfigs {
+                  create("rideBdRelease") {
+                      storeFile = file("ride-bd-release.jks")
+                      storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+              '''
+              s = s.replace("    buildTypes {", signing + "\n    buildTypes {", 1)
+          s = s.replace('signingConfig = signingConfigs.getByName("debug")',
+                        'signingConfig = signingConfigs.getByName("rideBdRelease")')
+          p.write_text(s)
+          PY
+          for role in customer driver; do
+            if [ "$role" = "driver" ]; then
+              if [ "$DRIVER_FIREBASE_CONFIG" != "true" ]; then
+                echo "Skipping Driver release: firebase/google-services-driver.json is missing."
+                continue
+              fi
+              cp firebase/google-services-driver.json android/app/google-services.json
+            else
+              cp firebase/google-services.json android/app/google-services.json
+            fi
+            flutter build apk --release --flavor "$role" \
+              --dart-define=RIDE_BD_APP_ROLE="$role" \
+              --dart-define=SUPABASE_URL="https://xjcinxqubjpgbncwalrc.supabase.co" \
+              --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+            flutter build appbundle --release --flavor "$role" \
+              --dart-define=RIDE_BD_APP_ROLE="$role" \
+              --dart-define=SUPABASE_URL="https://xjcinxqubjpgbncwalrc.supabase.co" \
+              --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+          done
+      - name: Upload APK and optional AAB artifacts
         uses: actions/upload-artifact@v6
         with:
-          name: ride-bd-customer-driver-debug-apks
-          path: build/app/outputs/flutter-apk/app-*-debug.apk
-          retention-days: 7
+          name: ride-bd-android-builds
+          path: |
+            build/app/outputs/flutter-apk/app-*-debug.apk
+            build/app/outputs/flutter-apk/app-*-release.apk
+            build/app/outputs/bundle/*Release/*.aab
+          if-no-files-found: warn
+          retention-days: 30
