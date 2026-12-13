@@ -26,6 +26,8 @@ jobs:
           channel: stable
       - name: Generate web platform
         run: flutter create --platforms=web --project-name ride_bd --org com.ridebd .
+      - name: Remove generated Flutter starter test
+        run: rm -f test/widget_test.dart
       - name: Install packages
         run: flutter pub get
       - name: Run Flutter smoke tests
