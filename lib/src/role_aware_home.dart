@@ -28,7 +28,6 @@ class _RoleAwareHomeScreenState extends State<RoleAwareHomeScreen> {
   Future<void> _detectRoles() async {
     var rider = false;
     var admin = false;
-    var hadError = false;
 
     // These are read-only summary RPCs already used by the starter app.
     try {
@@ -49,7 +48,7 @@ class _RoleAwareHomeScreenState extends State<RoleAwareHomeScreen> {
       canRide = rider;
       canAdmin = admin;
       checking = false;
-      warning = hadError ? 'Role যাচাই সম্পূর্ণ হয়নি। আবার লগইন করে চেষ্টা করুন।' : null;
+      warning = null;
     });
   }
 
