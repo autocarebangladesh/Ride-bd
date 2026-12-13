@@ -15,6 +15,7 @@ Web app: https://autocarebangladesh.github.io/Ride-bd/
 - Bike/Car booking; server-side Bangladesh coordinate validation, OSRM road-route distance/ETA ও server-side fare calculation
 - Pickup/destination map ও বাংলা/ইংরেজি জায়গার suggestion
 - Customer ride history, ride tracking refresh, cancellation, SOS ও in-app notification inbox
+- Customer এবং Driver registration—দুই জায়গায় private profile photo upload
 - Rider online/offline, approved vehicle অনুযায়ী available ride list, ride accept/status update, history, foreground GPS service, SOS ও in-app notification inbox
 - Rider earning/commission summary ও commission remittance request
 - Admin dashboard summary, rider/user list, vehicle approval, fare control, ১০% commission control, cash payment verification, commission remittance review, SOS ও notification tools
@@ -22,9 +23,10 @@ Web app: https://autocarebangladesh.github.io/Ride-bd/
 - Notification table-এ user-scoped RLS policy
 
 ## Build অবস্থা (১৩-১২-২০২৬-এ সর্বশেষ যাচাই)
-- Web Build: সফল
-- GitHub Pages deploy: সফল
-- Android debug APK Build: সফল (commit 7976423bc83cdbbfa2c7f97cd11b1a946ecea776); GitHub Actions artifact ২০-১২-২০২৬ পর্যন্ত পাওয়া যাবে। এটি testing APK, signed Play Store release নয়।
+- Admin Web Build ও GitHub Pages deploy: সফল (workflow run 49143660462; ১৩-১২-২০২৬)
+- Driver profile photo পরিবর্তনসহ নতুন Android Build run 49143660473 এখনো চলমান; Build সফল ও artifact তৈরি না হওয়া পর্যন্ত নতুন APK প্রস্তুত বলা যাবে না।
+- আগের সফল Android debug APK পুরোনো commit-এর; নতুন কোড যাচাইয়ের জন্য সেটি ব্যবহার করবেন না।
+- Android debug APK হলো testing APK, signed Play Store release নয়।
 
 ## নিরাপত্তা ও ডেটাবেস যাচাই
 - Default commission ১০% setting ডেটাবেসে বসানো ও যাচাই করা হয়েছে।
@@ -33,15 +35,15 @@ Web app: https://autocarebangladesh.github.io/Ride-bd/
 - Duplicate rider-earnings index বাদ দেওয়া হয়েছে।
 - সর্বশেষ security check-এ critical issue পাওয়া যায়নি।
 - কিছু warning এখনও আছে: authenticated-only SECURITY DEFINER RPC-গুলোর role check আলাদা করে পর্যালোচনা করতে হবে; public fare RPC শুধু fare fields প্রকাশ করে; কয়েকটি SELECT policy-তে multiple permissive policy warning আছে।
-- Leaked-password protection এখনও বন্ধ; Supabase Auth settings থেকে enable করতে হবে (এই feature Pro plan বা তার উপরে পাওয়া যায়)।
+- Leaked-password protection এখনও বন্ধ; Supabase Dashboard Auth settings থেকে enable করতে হবে, project plan/configuration-এ সমর্থিত হলে।
 - Database-এ বাস্তব ride/payment/earning/remittance record এখনো নেই; তাই real transaction test সম্পন্ন হয়নি।
 
 ## Launch-এর আগে বাকি
-- Android debug APK build সফল হওয়া এবং artifact যাচাই
+- সর্বশেষ Driver profile photo code-সহ Android debug APK build সফল হওয়া এবং artifact যাচাই
 - Customer → Rider accept → arriving → in progress → completed → cash payment → commission পুরো flow test
 - Customer/Rider/Admin test account দিয়ে cancellation, SOS, payment ও permission abuse test
 - বাস্তব Android ফোনে background/foreground GPS, “Allow all the time”, battery restriction ও force-stop আচরণ পরীক্ষা
-- Firebase project/configuration ও device-token setup করে push notification যোগ করা
+- Firebase project/configuration ও real-device token setup করে push notification delivery যাচাই করা
 - Public OSRM route service-এর rate-limit/traffic limitation বিবেচনায় production routing provider নির্ধারণ
 - Signed release APK/AAB: মালিকের নিয়ন্ত্রণে থাকা signing key প্রয়োজন
 - Privacy policy, Terms, support contact, Play Store এবং Bangladesh regulatory/compliance review
