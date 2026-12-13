@@ -26,7 +26,7 @@
 - [x] Android Rider foreground GPS service code; physical-device verification still pending
 - [x] Rider earnings, commission calculation trigger, commission summary and remittance request
 - [x] Admin summary, user/rider listing, vehicle review, fare and commission controls, cash payment verification, remittance review, SOS, notification and promo-code tools
-- [x] Customer profile photo upload: private `rbd-profile-photos` bucket, `rbd_profiles.avatar_path`, own-user access policies
+- [x] Customer এবং Driver registration—দুই জায়গায় profile photo upload: private `rbd-profile-photos` bucket, `rbd_profiles.avatar_path`, own-user access policies
 - [x] User-scoped notification RLS
 - [x] Firebase initialization, device-token registration and token-refresh handling in app code; live FCM delivery still needs real-device verification
 - [x] Default commission_percent=10 inserted and verified
