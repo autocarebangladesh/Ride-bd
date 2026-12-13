@@ -15,6 +15,23 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+      - name: Generate Android platform project
+        run: flutter create --platforms=android --project-name ride_bd --org com.ridebd .
+      - name: Add foreground GPS permissions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          marker = '<application'
+          permissions = '''<uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+          '''
+          if "ACCESS_FINE_LOCATION" not in s:
+              s = s.replace(marker, permissions + "\n    " + marker, 1)
+              p.write_text(s)
+          PY
       - name: Install packages
         run: flutter pub get
       - name: Build debug APK
