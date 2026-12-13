@@ -123,13 +123,16 @@ class _RiderPanelState extends State<RiderPanel> {
   final rideId = TextEditingController();
   final amount = TextEditingController();
   final reference = TextEditingController();
+  final commissionAmount = TextEditingController();
+  final commissionReference = TextEditingController();
+  String commissionMethod = 'cash';
   bool online = false;
   bool loading = false;
   String message = '';
   dynamic summary;
 
   @override
-  void dispose() { rideId.dispose(); amount.dispose(); reference.dispose(); super.dispose(); }
+  void dispose() { rideId.dispose(); amount.dispose(); reference.dispose(); commissionAmount.dispose(); commissionReference.dispose(); super.dispose(); }
 
   Future<void> runAction(Future<void> Function() action, String success) async {
     setState(() { loading = true; message = ''; });
@@ -178,6 +181,23 @@ class _RiderPanelState extends State<RiderPanel> {
     const Text('Commission Summary', style: TextStyle(fontWeight: FontWeight.bold)),
     OutlinedButton(onPressed: loadSummary, child: const Text('আমার কমিশন দেখুন')),
     if (summary != null) SelectableText(summary.toString()),
+    const SizedBox(height: 12),
+    const Text('কমিশন জমা দেওয়ার অনুরোধ', style: TextStyle(fontWeight: FontWeight.bold)),
+    TextField(controller: commissionAmount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'টাকার পরিমাণ', border: OutlineInputBorder())),
+    const SizedBox(height: 8),
+    DropdownButtonFormField<String>(value: commissionMethod, decoration: const InputDecoration(labelText: 'জমার মাধ্যম', border: OutlineInputBorder()), items: const [DropdownMenuItem(value: 'cash', child: Text('Cash')), DropdownMenuItem(value: 'bank', child: Text('Bank')), DropdownMenuItem(value: 'mobile_banking', child: Text('Mobile Banking'))], onChanged: (v) { if (v != null) setState(() => commissionMethod = v); }),
+    const SizedBox(height: 8),
+    TextField(controller: commissionReference, decoration: const InputDecoration(labelText: 'Transaction reference (ঐচ্ছিক)', border: OutlineInputBorder())),
+    const SizedBox(height: 8),
+    OutlinedButton(onPressed: loading ? null : () async {
+      setState(() { loading = true; message = ''; });
+      try {
+        final amountValue = double.parse(commissionAmount.text.trim());
+        final id = await RideApi.submitCommission(amount: amountValue, method: commissionMethod, reference: commissionReference.text.trim().isEmpty ? null : commissionReference.text.trim());
+        if (mounted) setState(() => message = 'কমিশন জমার অনুরোধ পাঠানো হয়েছে: $id');
+      } catch (e) { if (mounted) setState(() => message = 'অনুরোধ পাঠানো যায়নি: $e'); }
+      finally { if (mounted) setState(() => loading = false); }
+    }, child: const Text('কমিশন জমার অনুরোধ পাঠান')),
     if (message.isNotEmpty) SelectableText(message),
     const Text('নোট: Commission জমা দেওয়ার UI, GPS/background location ও ride request auto-list এখনো যুক্ত হয়নি।'),
   ]);
