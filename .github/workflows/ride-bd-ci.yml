@@ -8,6 +8,7 @@ on:
       - fix/ridebd-audit-and-preview
       - feature/ridebd-realtime-inapp-notifications
       - feature/ridebd-admin-control-center
+      - feature/ridebd-pathao-style-customer-ui
       - fix/ridebd-matching-radius-security
   pull_request:
     branches:
