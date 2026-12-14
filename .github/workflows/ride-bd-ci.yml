@@ -9,6 +9,7 @@ on:
       - feature/ridebd-realtime-inapp-notifications
       - feature/ridebd-admin-control-center
       - feature/ridebd-pathao-style-customer-ui
+      - feature/ridebd-customer-driver-details
       - fix/ridebd-matching-radius-security
   pull_request:
     branches:
