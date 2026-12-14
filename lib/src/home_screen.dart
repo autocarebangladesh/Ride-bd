@@ -969,6 +969,35 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     }
   }
 
+  Future<void> callAssignedRider() async {
+    final phone = trackedRide?['rider_phone']?.toString().trim() ?? '';
+    if (phone.isEmpty) {
+      if (mounted) setState(() => result = 'ড্রাইভারের ফোন নম্বর এখনো পাওয়া যায়নি।');
+      return;
+    }
+    final uri = Uri(scheme: 'tel', path: phone);
+    try {
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (mounted && !opened) {
+        setState(() => result = 'ফোনের Dialer খোলা যায়নি।');
+      }
+    } catch (e) {
+      if (mounted) setState(() => result = 'কল শুরু করা যায়নি: $e');
+    }
+  }
+
+  String rideStatusLabel(dynamic value) {
+    switch (value?.toString()) {
+      case 'requested': return 'ড্রাইভার খোঁজা হচ্ছে';
+      case 'accepted': return 'ড্রাইভার বুকিং গ্রহণ করেছেন';
+      case 'driver_arriving': return 'ড্রাইভার আসছেন';
+      case 'in_progress': return 'যাত্রা চলছে';
+      case 'completed': return 'যাত্রা সম্পন্ন';
+      case 'cancelled': return 'বুকিং বাতিল';
+      default: return value?.toString() ?? 'অজানা';
+    }
+  }
+
   Future<void> refreshTrackedRide() async {
     final id = trackingRideId.text.trim();
     if (id.isEmpty) return;
@@ -1784,7 +1813,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
                   : Icons.two_wheeler,
               color: const Color(0xFF6D28D9),
             ),
-            title: Text('রাইডের অবস্থা: ${trackedRide!['status']}'),
+            title: Text('রাইডের অবস্থা: ${rideStatusLabel(trackedRide!['status'])}'),
             subtitle: Text(
               'ভাড়া: ৳${trackedRide!['estimated_fare'] ?? '—'}\\n'
               '${riderPoint == null ? 'Rider এখনো GPS পাঠাননি।' : 'Rider-এর অবস্থান ম্যাপে দেখানো হচ্ছে।'}',
@@ -1795,6 +1824,51 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
               icon: const Icon(Icons.refresh),
             ),
           )),
+        if (trackedRide != null &&
+            ['accepted', 'driver_arriving', 'in_progress'].contains(trackedRide!['status']))
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('আপনার ড্রাইভার', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      const CircleAvatar(child: Icon(Icons.person_outline)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              (trackedRide!['rider_name']?.toString().trim().isNotEmpty ?? false)
+                                  ? trackedRide!['rider_name'].toString()
+                                  : 'নির্ধারিত ড্রাইভার',
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            Text(
+                              (trackedRide!['rider_phone']?.toString().trim().isNotEmpty ?? false)
+                                  ? trackedRide!['rider_phone'].toString()
+                                  : 'ফোন নম্বর পাওয়া যায়নি',
+                              style: const TextStyle(color: Colors.black54),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (trackedRide!['rider_phone']?.toString().trim().isNotEmpty ?? false)
+                        FilledButton.tonalIcon(
+                          onPressed: callAssignedRider,
+                          icon: const Icon(Icons.call),
+                          label: const Text('কল'),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
         if (trackedRide != null && trackedRide!['status'] == 'requested')
           OutlinedButton.icon(
             onPressed: loading ? null : cancelCurrentRide,
