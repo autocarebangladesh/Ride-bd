@@ -123,7 +123,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
   final mapController = MapController();
   LatLng? pickupPoint;
   LatLng? destinationPoint;
-  String vehicle = 'bike';
+  late String vehicle;
   bool selectingPickup = true;
   bool loading = false;
   bool locating = false;
@@ -460,6 +460,14 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     final minutes = (routeMinutes ?? 0).toDouble();
     final minimum = (fare['minimum_fare'] as num).toDouble();
     return (base + perKm * distanceKm + perMinute * minutes).clamp(minimum, double.infinity).toDouble();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    vehicle = ['bike', 'car', 'cng'].contains(widget.initialVehicle)
+        ? widget.initialVehicle
+        : 'bike';
   }
 
   @override
@@ -1668,7 +1676,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
             child: FlutterMap(
               mapController: mapController,
               options: MapOptions(
-                initialCenter: _dhaka,
+                initialCenter: pickupPoint ?? _dhaka,
                 // Start closer to neighbourhood level and allow detailed lane-level zoom.
                 // Actual lane coverage still depends on OpenStreetMap contributors' data.
                 initialZoom: 14,
@@ -1679,7 +1687,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
               children: [
                 TileLayer(
                   urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.ridebd.app',
+                  userAgentPackageName: 'com.ridebd.ride_bd',
                 ),
                 if (routePoints.isNotEmpty) PolylineLayer(polylines: [Polyline(points: routePoints, strokeWidth: 4, color: Colors.blue)]),
                 MarkerLayer(markers: markers),
