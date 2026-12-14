@@ -9,7 +9,7 @@ class DriverApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false, title: 'Ride BD সম্মানিত ড্রাইভার',
     theme: RideBdCore.theme(accent: const Color(0xFF16A477)),
-    home: startupError == null ? const DriverHome() : Scaffold(body: Center(child: Text('Configuration error: $startupError'))),
+    home: startupError == null ? const RideBdAuthGate(requiredRole: 'rider', child: DriverHome()) : Scaffold(body: Center(child: Text('Configuration error: $startupError'))),
   );
 }
 class DriverHome extends StatefulWidget { const DriverHome({super.key}); @override State<DriverHome> createState() => _DriverHomeState(); }
