@@ -109,7 +109,8 @@ class _FareLine extends StatelessWidget {
 }
 
 class CustomerBookingPanel extends StatefulWidget {
-  const CustomerBookingPanel({super.key});
+  const CustomerBookingPanel({super.key, this.initialVehicle = 'bike'});
+  final String initialVehicle;
   @override
   State<CustomerBookingPanel> createState() => _CustomerBookingPanelState();
 }
@@ -307,6 +308,9 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
   @override
   void initState() {
     super.initState();
+    vehicle = const {'bike', 'car', 'cng'}.contains(widget.initialVehicle)
+        ? widget.initialVehicle
+        : 'bike';
     final metadata = Supabase.instance.client.auth.currentUser?.userMetadata ?? {};
     dataSaverMode = metadata['data_saver_mode'] == true;
     trustedContactName.text = metadata['trusted_contact_name']?.toString() ?? '';
