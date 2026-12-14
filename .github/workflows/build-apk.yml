@@ -2,10 +2,8 @@ name: Build Ride BD Android APK
 
 on:
   workflow_dispatch:
-  pull_request:
-    branches: [main]
   push:
-    branches: [main, fix/ridebd-audit-and-preview, feature/ridebd-admin-control-center, feature/ridebd-pathao-reference-accurate-ui]
+    branches: [main, fix/ridebd-audit-and-preview, feature/ridebd-admin-control-center, feature/ridebd-legal-pages-and-login-links]
 
 # Avoid parallel Android Gradle builds competing for Maven downloads.
 concurrency:
