@@ -85,6 +85,22 @@ Deno.serve(async (req: Request) => {
     }
 
     if (!recipients.length) return response({ ok: true, sent: 0, reason: "No recipient" });
+
+    // Persist in-app notifications first. This powers the Realtime inbox even
+    // when the recipient is offline; FCM remains a separate best-effort channel.
+    const { error: notificationError } = await admin.from("rbd_notifications").insert(
+      recipients.map((recipientId) => ({
+        user_id: recipientId,
+        title: template.title,
+        message: template.message,
+        is_read: false,
+      })),
+    );
+    if (notificationError) {
+      console.error("Ride in-app notification insert failed", notificationError.message);
+      return response({ error: "Could not save ride notification" }, 500);
+    }
+
     const pushResponse = await fetch(`${url}/functions/v1/send-push`, {
       method: "POST",
       headers: { "apikey": serviceKey, "Content-Type": "application/json" },
@@ -98,9 +114,9 @@ Deno.serve(async (req: Request) => {
     const result = await pushResponse.json().catch(() => ({}));
     if (!pushResponse.ok) {
       console.error("Ride event push failed", pushResponse.status);
-      return response({ ok: false, push_error: "Push service unavailable" }, 502);
+      return response({ ok: true, in_app_saved: recipients.length, push_error: "Push service unavailable" });
     }
-    return response({ ok: true, recipients: recipients.length, push: result });
+    return response({ ok: true, in_app_saved: recipients.length, recipients: recipients.length, push: result });
   } catch (error) {
     console.error("Ride notification failed", error instanceof Error ? error.message : "unknown");
     return response({ error: "Ride notification failed" }, 500);
