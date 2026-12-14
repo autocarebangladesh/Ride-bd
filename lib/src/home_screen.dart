@@ -1329,6 +1329,34 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
                   : (appControl['notice_message']?.toString() ?? '')),
             ),
           ),
+        if ((appControl['banner_url']?.toString().trim().isNotEmpty ?? false))
+          ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: Image.network(
+              appControl['banner_url'].toString(),
+              height: 140,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            ),
+          ),
+        if ((appControl['hotline']?.toString().trim().isNotEmpty ?? false))
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.support_agent, color: Color(0xFF155EEF)),
+              title: const Text('Customer Support'),
+              subtitle: Text(appControl['hotline'].toString()),
+              trailing: IconButton(
+                tooltip: 'Support-এ কল করুন',
+                icon: const Icon(Icons.call),
+                onPressed: () async {
+                  final number = appControl['hotline'].toString().trim();
+                  final uri = Uri(scheme: 'tel', path: number);
+                  if (await canLaunchUrl(uri)) await launchUrl(uri);
+                },
+              ),
+            ),
+          ),
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
@@ -1345,7 +1373,15 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
               const Text('নিরাপদ, সহজ ও সাশ্রয়ী যাতায়াত', style: TextStyle(color: Colors.white, fontSize: 12)),
             ])),
             const SizedBox(width: 8),
-            Container(width: 82, height: 82, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .15), borderRadius: BorderRadius.circular(24)), child: const Icon(Icons.directions_car_filled_rounded, color: Colors.white, size: 48)),
+            Container(
+              width: 82, height: 82,
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: .15), borderRadius: BorderRadius.circular(24)),
+              clipBehavior: Clip.antiAlias,
+              child: (appControl['logo_url']?.toString().trim().isNotEmpty ?? false)
+                  ? Image.network(appControl['logo_url'].toString(), fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const Icon(Icons.directions_car_filled_rounded, color: Colors.white, size: 48))
+                  : const Icon(Icons.directions_car_filled_rounded, color: Colors.white, size: 48),
+            ),
           ]),
         ),
         Text('আপনার যাত্রা কোথায়?', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: const Color(0xFF32105E))),
