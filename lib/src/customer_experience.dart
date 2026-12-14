@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'home_screen.dart';
 import 'ride_api.dart';
@@ -263,6 +265,23 @@ class _SavedPlacesPageState extends State<_SavedPlacesPage> {
       const Text('নতুন ঠিকানা যোগ করুন', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
       TextField(controller: label, decoration: const InputDecoration(labelText: 'ঠিকানার নাম (বাসা/অফিস)')),
       TextField(controller: address, decoration: const InputDecoration(labelText: 'সম্পূর্ণ ঠিকানা')),
+      OutlinedButton.icon(
+        onPressed: () async {
+          final point = await showDialog<LatLng>(
+            context: context,
+            builder: (_) => const _SavedPlaceMapPicker(),
+          );
+          if (point != null && mounted) {
+            lat.text = point.latitude.toStringAsFixed(6);
+            lng.text = point.longitude.toStringAsFixed(6);
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('ম্যাপ থেকে লোকেশন নেওয়া হয়েছে')),
+            );
+          }
+        },
+        icon: const Icon(Icons.map_outlined),
+        label: const Text('ম্যাপ থেকে লোকেশন নির্বাচন করুন'),
+      ),
       Row(children: [
         Expanded(child: TextField(controller: lat, keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true), decoration: const InputDecoration(labelText: 'Latitude'))),
         const SizedBox(width: 12),
@@ -307,4 +326,70 @@ class _InfoPage extends StatelessWidget {
     Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)), const SizedBox(height: 8),
     Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF687078))),
   ])));
+}
+
+
+class _SavedPlaceMapPicker extends StatefulWidget {
+  const _SavedPlaceMapPicker();
+  @override
+  State<_SavedPlaceMapPicker> createState() => _SavedPlaceMapPickerState();
+}
+
+class _SavedPlaceMapPickerState extends State<_SavedPlaceMapPicker> {
+  static const LatLng _dhaka = LatLng(23.8103, 90.4125);
+  LatLng? selected;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('ম্যাপ থেকে ঠিকানা নির্বাচন'),
+    content: SizedBox(
+      width: 420,
+      height: 420,
+      child: Column(children: [
+        const Text('ম্যাপে ট্যাপ করে সঠিক Pickup/ঠিকানার অবস্থান নির্বাচন করুন।'),
+        const SizedBox(height: 10),
+        Expanded(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: FlutterMap(
+              options: MapOptions(
+                initialCenter: _dhaka,
+                initialZoom: 12,
+                onTap: (_, point) => setState(() => selected = point),
+              ),
+              children: [
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'com.ridebd.ride_bd',
+                ),
+                if (selected != null)
+                  MarkerLayer(markers: [
+                    Marker(
+                      point: selected!,
+                      width: 44,
+                      height: 44,
+                      child: const Icon(Icons.location_pin, color: Color(0xFFE53935), size: 42),
+                    ),
+                  ]),
+                const RichAttributionWidget(
+                  attributions: [TextSourceAttribution('© OpenStreetMap contributors')],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(selected == null
+          ? 'এখনো কোনো লোকেশন নির্বাচন করা হয়নি'
+          : 'Lat: ${selected!.latitude.toStringAsFixed(6)}, Lng: ${selected!.longitude.toStringAsFixed(6)}'),
+      ]),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('বাতিল')),
+      FilledButton(
+        onPressed: selected == null ? null : () => Navigator.pop(context, selected),
+        child: const Text('এই লোকেশন নিন'),
+      ),
+    ],
+  );
 }
