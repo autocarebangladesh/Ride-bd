@@ -1,24 +1,29 @@
-# Ride BD Driver Android Firebase Setup
+# Ride BD Android Firebase Setup
 
-The current Firebase Android registration is for the Customer package only:
+Ride BD-এর তিনটি Android app-এর জন্য Firebase Android registration/configuration repository-তে রাখা আছে:
 
 - Firebase project: `ride-bd-6e7e8`
-- Customer Android package: `com.ridebd.ride_bd`
+- Customer package: `com.ridebd.ride_bd` — `firebase/google-services.json`
+- Driver package: `com.ridebd.driver` — `firebase/google-services-driver.json`
+- Admin package: `com.ridebd.admin` — `firebase/google-services-admin.json`
 
-To publish Customer and Driver apps as two independently installable Android apps, register a second Android app in the same Firebase project.
+## Configuration checks
 
-## Driver registration
+GitHub Actions Android build workflow checks the three Firebase JSON files and selects the matching file before each app flavor build. The Firebase JSON files contain Android client configuration; they are not Firebase Admin service-account credentials.
 
-1. Open Firebase Console: https://console.firebase.google.com/project/ride-bd-6e7e8/settings/general
-2. In **Your apps**, choose **Add app** and select **Android**.
-3. Enter Android package name exactly: `com.ridebd.driver`.
-4. App nickname: `Ride BD সম্মানিত ড্রাইভার`.
-5. Register the app and download its `google-services.json`.
-6. Keep the existing Customer file unchanged at `firebase/google-services.json`.
-7. Add the new file to this repository as `firebase/google-services-driver.json`.
+To verify a package registration, inspect `client[].client_info.android_client_info.package_name` in the matching JSON file. Do not replace the Customer config with Driver or Admin config.
 
-After the Driver Firebase file is added, the Android workflow can assign:
-- Customer package: `com.ridebd.ride_bd`
-- Driver package: `com.ridebd.driver`
+## Background push notifications
 
-Do not rename or replace the existing Customer Firebase file. The Driver JSON is a public client configuration file, but never upload Firebase service-account private keys or Supabase service-role keys to the repository.
+Android client configuration alone does not authorize server-side Firebase Cloud Messaging sends. For background/closed-app push, configure the Supabase Edge Function secret `FIREBASE_SERVICE_ACCOUNT_JSON` with the Firebase Admin SDK service-account JSON in the Supabase dashboard. Never commit that private credential or paste it into chat. Foreground Supabase Realtime notifications do not require this service-account secret.
+
+## Package IDs
+
+- Customer: `com.ridebd.ride_bd`
+- Driver: `com.ridebd.driver`
+- Admin: `com.ridebd.admin`
+
+App display names:
+- Customer: `Ride BD – সম্মানিত যাত্রী`
+- Driver: `Ride BD সম্মানিত ড্রাইভার`
+- Admin: `Ride BD Admin`
