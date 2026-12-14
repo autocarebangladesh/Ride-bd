@@ -1,4 +1,5 @@
 name: Ride BD Flutter CI
+# CI coverage includes the Admin Control Center feature branch.
 
 on:
   push:
@@ -6,6 +7,7 @@ on:
       - feature/ridebd-premium-app-experience
       - fix/ridebd-audit-and-preview
       - feature/ridebd-realtime-inapp-notifications
+      - feature/ridebd-admin-control-center
   pull_request:
     branches:
       - main
@@ -34,6 +36,7 @@ jobs:
           supabase/functions/send-push/index.ts
           supabase/functions/notify-ride-event/index.ts
           supabase/functions/notify-chat-message/index.ts
+          supabase/functions/create-ride/index.ts
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2

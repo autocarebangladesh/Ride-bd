@@ -65,6 +65,26 @@ Deno.serve(async (req: Request) => {
     if (profileError) throw profileError;
     if (profile?.role !== "customer") return json({ error: "Customer account required" }, 403);
 
+    // Enforce Admin App Control settings on the trusted server, not only in the UI.
+    const { data: appControlRow, error: appControlError } = await admin
+      .from("rbd_app_settings")
+      .select("setting_value")
+      .eq("setting_key", "app_control")
+      .maybeSingle();
+    if (appControlError) throw appControlError;
+    const appControl = (appControlRow?.setting_value ?? {}) as Record<string, unknown>;
+    if (appControl.maintenance_mode === true) {
+      const message = String(appControl.maintenance_message ?? "").trim();
+      return json({ error: message || "Ride BD-তে সাময়িকভাবে নতুন বুকিং বন্ধ আছে। পরে আবার চেষ্টা করুন।" }, 503);
+    }
+    const vehicleEnabled = (appControl.vehicle_enabled ?? {}) as Record<string, unknown>;
+    if (Object.prototype.hasOwnProperty.call(vehicleEnabled, vehicleType) && vehicleEnabled[vehicleType] !== true) {
+      return json({ error: "এই মুহূর্তে নির্বাচিত গাড়ির বুকিং বন্ধ আছে। অন্য গাড়ি নির্বাচন করুন।" }, 409);
+    }
+    const configuredRadius = Number(appControl.matching_radius_km ?? 15);
+    const matchingRadiusKm = Number.isFinite(configuredRadius) && configuredRadius >= 1 && configuredRadius <= 100
+      ? configuredRadius : 15;
+
     const routeUrl = new URL(
       `https://router.project-osrm.org/route/v1/driving/${pickupLng},${pickupLat};${destinationLng},${destinationLat}`,
     );
@@ -167,7 +187,7 @@ Deno.serve(async (req: Request) => {
           Math.cos(rad(Number(r.current_lat))) * Math.cos(rad(pickupLat)) *
           Math.sin(dLng / 2) ** 2;
         const km = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        return km <= 15;
+        return km <= matchingRadiusKm;
       }).map((r: any) => r.rider_user_id);
       nearbyDriverCount = nearbyIds.length;
       if (nearbyIds.length) {
