@@ -34,7 +34,7 @@ class _PathaoStyleCustomerHomeState extends State<PathaoStyleCustomerHome> {
           const SizedBox(width: 10), const Text('Ride BD', style: TextStyle(fontWeight: FontWeight.w900, color: ink)),
         ]),
         actions: [
-          const Padding(padding: EdgeInsets.symmetric(vertical: 18), child: Text('৳ 0 পেমেন্ট', style: TextStyle(color: ink, fontWeight: FontWeight.w700))),
+          const Padding(padding: EdgeInsets.symmetric(vertical: 18), child: Text('Cash Only', style: TextStyle(color: ink, fontWeight: FontWeight.w700))),
           IconButton(onPressed: account, icon: const Icon(Icons.account_circle_outlined, color: red, size: 30)),
           const SizedBox(width: 5),
         ],
@@ -173,9 +173,33 @@ class _CustomerAccountPage extends StatefulWidget {
 }
 
 class _CustomerAccountPageState extends State<_CustomerAccountPage> {
+  String? profileName;
+
+  @override
+  void initState() {
+    super.initState();
+    final user = Supabase.instance.client.auth.currentUser;
+    profileName = (user?.userMetadata?['full_name'] ?? user?.userMetadata?['name'])?.toString();
+    _loadProfileName();
+  }
+
+  Future<void> _loadProfileName() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return;
+    try {
+      final row = await Supabase.instance.client.from('rbd_profiles')
+          .select('full_name').eq('id', user.id).maybeSingle();
+      if (mounted && row?['full_name'] != null) {
+        setState(() => profileName = row!['full_name'].toString());
+      }
+    } catch (_) {
+      // Keep the Auth metadata fallback if the profile cannot be loaded.
+    }
+  }
+
   Future<void> _editName() async {
     final user = Supabase.instance.client.auth.currentUser;
-    final controller = TextEditingController(text: (user?.userMetadata?['full_name'] ?? user?.userMetadata?['name'] ?? '').toString());
+    final controller = TextEditingController(text: profileName ?? '');
     final name = await showDialog<String>(context: context, builder: (context) => AlertDialog(
       title: const Text('নাম পরিবর্তন করুন'),
       content: TextField(controller: controller, autofocus: true, maxLength: 80, decoration: const InputDecoration(labelText: 'আপনার নাম')),
@@ -187,8 +211,17 @@ class _CustomerAccountPageState extends State<_CustomerAccountPage> {
     controller.dispose();
     if (name == null || name.trim().isEmpty || user == null) return;
     try {
-      await Supabase.instance.client.auth.updateUser(UserAttributes(data: {'full_name': name.trim()}));
-      if (mounted) { setState(() {}); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('নাম আপডেট হয়েছে'))); }
+      await Supabase.instance.client.from('rbd_profiles')
+          .update({'full_name': name.trim()}).eq('id', user.id);
+      await Supabase.instance.client.auth.updateUser(
+        UserAttributes(data: {'full_name': name.trim()}),
+      );
+      if (mounted) {
+        setState(() => profileName = name.trim());
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('নাম আপডেট হয়েছে')),
+        );
+      }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('নাম আপডেট হয়নি: $e')));
     }
@@ -198,7 +231,7 @@ class _CustomerAccountPageState extends State<_CustomerAccountPage> {
   Widget build(BuildContext context) {
     final user = Supabase.instance.client.auth.currentUser;
     final meta = user?.userMetadata ?? {};
-    final name = (meta['full_name'] ?? meta['name'] ?? 'সম্মানিত যাত্রী').toString();
+    final name = (profileName ?? meta['full_name'] ?? meta['name'] ?? 'সম্মানিত যাত্রী').toString();
     return Scaffold(appBar: AppBar(title: const Text('অ্যাকাউন্ট ও সেটিংস')), body: ListView(padding: const EdgeInsets.all(16), children: [
       Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF9E351E), Color(0xFFE35A3B)]), borderRadius: BorderRadius.circular(22)),
         child: Row(children: [
