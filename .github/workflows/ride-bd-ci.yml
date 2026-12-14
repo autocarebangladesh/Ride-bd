@@ -1,0 +1,55 @@
+name: Ride BD Flutter CI
+# CI coverage includes the Admin Control Center feature branch.
+
+on:
+  push:
+    branches:
+      - feature/ridebd-premium-app-experience
+      - fix/ridebd-audit-and-preview
+      - feature/ridebd-realtime-inapp-notifications
+      - feature/ridebd-admin-control-center
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ride-bd-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Deno for Edge Function type checks
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check Ride BD Edge Functions
+        run: >-
+          deno check
+          supabase/functions/send-push/index.ts
+          supabase/functions/notify-ride-event/index.ts
+          supabase/functions/notify-chat-message/index.ts
+          supabase/functions/create-ride/index.ts
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.29.3'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze Dart and Flutter code
+        run: flutter analyze --no-pub
+
+      - name: Run automated tests
+        run: flutter test --no-pub

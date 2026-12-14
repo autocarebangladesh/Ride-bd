@@ -79,9 +79,28 @@ Deno.serve(async (req: Request) => {
       return json({ error: "user_ids (1-500), title and message are required" }, 400);
     }
 
-    const sa = JSON.parse(serviceAccountRaw);
-    if (!sa.project_id || !sa.client_email || !sa.private_key) {
-      throw new Error("Firebase service account JSON is invalid");
+    let sa: any;
+    try {
+      sa = JSON.parse(serviceAccountRaw.trim());
+    } catch {
+      const rawSecret = serviceAccountRaw.trim();
+      const isUrl = rawSecret.startsWith("https://") || rawSecret.startsWith("http://");
+      console.error("FIREBASE_SERVICE_ACCOUNT_JSON is not valid JSON");
+      return json({
+        error: isUrl
+          ? "FIREBASE_SERVICE_ACCOUNT_JSON contains a URL; paste the Firebase Admin SDK service-account JSON instead"
+          : "FIREBASE_SERVICE_ACCOUNT_JSON is not valid JSON",
+      }, 503);
+    }
+    if (
+      !sa || typeof sa !== "object" ||
+      typeof sa.project_id !== "string" ||
+      typeof sa.client_email !== "string" ||
+      typeof sa.private_key !== "string" ||
+      !sa.private_key.includes("BEGIN PRIVATE KEY")
+    ) {
+      console.error("Firebase service-account JSON is missing required fields");
+      return json({ error: "Firebase service-account JSON must include project_id, client_email and private_key" }, 503);
     }
     const admin = createClient(supabaseUrl, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },

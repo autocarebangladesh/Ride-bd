@@ -20,3 +20,13 @@ FlutterFire Messaging চালু করতে Firebase Android app-এর gene
 - FCM server credential কেবল Supabase Edge Function secret-এ থাকবে।
 - Device token ব্যক্তিগত ডেটা হিসেবে বিবেচনা করুন; RLS policy ছাড়া কখনো public করবেন না।
 - Push notification-এ সংবেদনশীল ride/customer তথ্য পাঠাবেন না; শুধু প্রয়োজনীয় সংক্ষিপ্ত alert পাঠাবেন।
+
+
+## Secret সঠিকভাবে সেট করার নিয়ম (গুরুত্বপূর্ণ)
+1. Supabase Dashboard → Project Settings → Edge Functions → Secrets খুলুন।
+2. Secret name হুবহু `FIREBASE_SERVICE_ACCOUNT_JSON` দিন।
+3. Value হিসেবে Firebase Console → Project Settings → Service accounts → Firebase Admin SDK থেকে পাওয়া সম্পূর্ণ service-account JSON-এর raw content দিন। এটি URL, Firebase project URL, API key বা `google-services.json` নয়।
+4. JSON-এর `project_id`, `client_email`, `private_key` field থাকতে হবে। JSON-টি ChatGPT, GitHub বা কোনো public জায়গায় দেবেন না।
+5. Save করার পর Ride BD Customer ও Driver app-এ নতুন করে login করে notification permission Allow করুন। এরপর দুইটি আলাদা Android ফোনে chat message ও ride status notification পরীক্ষা করতে হবে।
+
+`send-push`-এর HTTP 500 error পাওয়া গেছে। Secret-এ URL থাকলে এখন function স্পষ্টভাবে 503 configuration error দেখাবে; secret ঠিক না করা পর্যন্ত FCM delivery সফল হবে না।

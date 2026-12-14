@@ -28,7 +28,7 @@ Future<void> main() async {
 
   await Supabase.initialize(
     url: 'https://$expectedSupabaseHost',
-    anonKey: supabaseAnonKey,
+    publishableKey: supabaseAnonKey,
   );
 
   if (['customer', 'driver'].contains(

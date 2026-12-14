@@ -143,7 +143,7 @@ class _SessionRouter extends StatelessWidget {
 }
 
 class _LoginScreen extends StatefulWidget {
-  const _LoginScreen({super.key});
+  const _LoginScreen();
   @override
   State<_LoginScreen> createState() => _LoginScreenState();
 }
