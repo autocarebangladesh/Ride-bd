@@ -1,13 +1,14 @@
 name: Ride BD Flutter CI
-# CI coverage includes the Admin Control Center feature branch.
-
+# Run CI for feature branches and every main update.
 on:
   push:
     branches:
+      - main
       - feature/ridebd-premium-app-experience
       - fix/ridebd-audit-and-preview
       - feature/ridebd-realtime-inapp-notifications
       - feature/ridebd-admin-control-center
+      - fix/ridebd-matching-radius-security
   pull_request:
     branches:
       - main
