@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, fix/ridebd-audit-and-preview, feature/ridebd-admin-control-center, feature/ridebd-pathao-reference-accurate-ui]
+    branches: [main, feature/ridebd-legal-pages-clean-rebase]
 
 # Avoid parallel Android Gradle builds competing for Maven downloads.
 concurrency:

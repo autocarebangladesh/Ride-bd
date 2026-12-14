@@ -123,7 +123,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
   final mapController = MapController();
   LatLng? pickupPoint;
   LatLng? destinationPoint;
-  String vehicle = 'bike';
+  late String vehicle;
   bool selectingPickup = true;
   bool loading = false;
   bool locating = false;
@@ -1583,17 +1583,94 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
             ),
           ]),
         ),
-        Text('রাইডের বিবরণ', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900, color: const Color(0xFF20252B))),
+        Text('আপনার যাত্রা কোথায়?', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: const Color(0xFF32105E))),
+        const SizedBox(height: 6),
+        const Text('Bike, CNG বা Car বেছে নিন, তারপর Pickup ও Destination নির্বাচন করুন।', style: TextStyle(color: Color(0xFF78658F))),
+        const SizedBox(height: 14),
+        SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(value: 'bike', label: Text('Bike'), icon: Icon(Icons.two_wheeler)),
+            ButtonSegment(value: 'cng', label: Text('CNG'), icon: Icon(Icons.electric_rickshaw)),
+            ButtonSegment(value: 'car', label: Text('Car'), icon: Icon(Icons.directions_car)),
+          ],
+          selected: {vehicle},
+          onSelectionChanged: (v) => setState(() => vehicle = v.first),
+        ),
+        const SizedBox(height: 14),
+        const ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.payments_outlined),
+          title: Text('পেমেন্ট: Cash'),
+          subtitle: Text('ভাড়া সার্ভারের হিসাব অনুযায়ী নিশ্চিত হবে।'),
+        ),
+        TextField(
+          controller: pickup,
+          onChanged: (value) => onPlaceQueryChanged(value, true),
+          decoration: const InputDecoration(
+            labelText: 'Pickup এলাকা/স্থান লিখুন',
+            hintText: 'যেমন: মহাখালী, উত্তরা, গুলশান',
+            prefixIcon: Icon(Icons.trip_origin),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        if (searchingPlaces && activePlaceField == 'pickup') const LinearProgressIndicator(),
+        savedPlaceChips(true),
+        placeSuggestionList(true),
+        if (dataSaverMode && activePlaceField == 'pickup' && pickup.text.trim().length >= 2) TextButton.icon(onPressed: searchingPlaces ? null : () => searchPlaces(pickup.text.trim(), true), icon: const Icon(Icons.travel_explore), label: const Text('অনলাইনে আরও জায়গা খুঁজুন')),
         const SizedBox(height: 10),
-        // Map-first booking layout based on the user's supplied reference.
+        TextField(
+          controller: destination,
+          onChanged: (value) => onPlaceQueryChanged(value, false),
+          decoration: const InputDecoration(
+            labelText: 'গন্তব্যের এলাকা/স্থান লিখুন',
+            hintText: 'যেমন: মিরপুর, বনানী, মতিঝিল',
+            prefixIcon: Icon(Icons.place),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        if (searchingPlaces && activePlaceField == 'destination') const LinearProgressIndicator(),
+        savedPlaceChips(false),
+        placeSuggestionList(false),
+        if (dataSaverMode && activePlaceField == 'destination' && destination.text.trim().length >= 2) TextButton.icon(onPressed: searchingPlaces ? null : () => searchPlaces(destination.text.trim(), false), icon: const Icon(Icons.travel_explore), label: const Text('অনলাইনে আরও জায়গা খুঁজুন')),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: locating ? null : useCurrentLocation,
+          icon: const Icon(Icons.my_location),
+          label: Text(locating ? 'আপনার অবস্থান নেওয়া হচ্ছে...' : 'বর্তমান অবস্থানকে Pickup করুন'),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: ChoiceChip(
+                selected: selectingPickup,
+                avatar: const Icon(Icons.trip_origin, color: Color(0xFF6D28D9)),
+                label: const Text('Pickup বাছুন'),
+                onSelected: (_) => setState(() => selectingPickup = true),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: ChoiceChip(
+                selected: !selectingPickup,
+                avatar: const Icon(Icons.location_on, color: Colors.red),
+                label: const Text('Destination বাছুন'),
+                onSelected: (_) => setState(() => selectingPickup = false),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
         ClipRRect(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           child: SizedBox(
-            height: 310,
+            height: 330,
             child: FlutterMap(
               mapController: mapController,
               options: MapOptions(
                 initialCenter: pickupPoint ?? _dhaka,
+                // Start closer to neighbourhood level and allow detailed lane-level zoom.
+                // Actual lane coverage still depends on OpenStreetMap contributors' data.
                 initialZoom: 14,
                 minZoom: 5,
                 maxZoom: 19,
@@ -1604,10 +1681,9 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
                   urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                   userAgentPackageName: 'com.ridebd.ride_bd',
                 ),
-                if (routePoints.isNotEmpty)
-                  PolylineLayer(polylines: [Polyline(points: routePoints, strokeWidth: 4, color: const Color(0xFFE53935))]),
+                if (routePoints.isNotEmpty) PolylineLayer(polylines: [Polyline(points: routePoints, strokeWidth: 4, color: Colors.blue)]),
                 MarkerLayer(markers: markers),
-                const RichAttributionWidget(
+                RichAttributionWidget(
                   attributions: [TextSourceAttribution('© OpenStreetMap contributors')],
                 ),
               ],
@@ -1615,88 +1691,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
           ),
         ),
         const SizedBox(height: 8),
-        const Text('ম্যাপে ট্যাপ করে Pickup অথবা Destination-এর অবস্থান নির্বাচন করুন।'),
-        const SizedBox(height: 12),
-        TextField(
-          controller: pickup,
-          onChanged: (value) => onPlaceQueryChanged(value, true),
-          decoration: const InputDecoration(
-            labelText: 'Pickup এলাকা/স্থান লিখুন',
-            hintText: 'যেমন: মহাখালী, উত্তরা, গুলশান',
-            prefixIcon: Icon(Icons.trip_origin, color: Color(0xFF238A56)),
-          ),
-        ),
-        if (searchingPlaces && activePlaceField == 'pickup') const LinearProgressIndicator(),
-        savedPlaceChips(true),
-        placeSuggestionList(true),
-        if (dataSaverMode && activePlaceField == 'pickup' && pickup.text.trim().length >= 2)
-          TextButton.icon(onPressed: searchingPlaces ? null : () => searchPlaces(pickup.text.trim(), true), icon: const Icon(Icons.travel_explore), label: const Text('অনলাইনে আরও জায়গা খুঁজুন')),
-        const SizedBox(height: 10),
-        TextField(
-          controller: destination,
-          onChanged: (value) => onPlaceQueryChanged(value, false),
-          decoration: const InputDecoration(
-            labelText: 'গন্তব্যের এলাকা/স্থান লিখুন',
-            hintText: 'যেমন: মিরপুর, বনানী, মতিঝিল',
-            prefixIcon: Icon(Icons.location_on, color: Color(0xFFE53935)),
-          ),
-        ),
-        if (searchingPlaces && activePlaceField == 'destination') const LinearProgressIndicator(),
-        savedPlaceChips(false),
-        placeSuggestionList(false),
-        if (dataSaverMode && activePlaceField == 'destination' && destination.text.trim().length >= 2)
-          TextButton.icon(onPressed: searchingPlaces ? null : () => searchPlaces(destination.text.trim(), false), icon: const Icon(Icons.travel_explore), label: const Text('অনলাইনে আরও জায়গা খুঁজুন')),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: locating ? null : useCurrentLocation,
-          icon: const Icon(Icons.my_location),
-          label: Text(locating ? 'আপনার অবস্থান নেওয়া হচ্ছে...' : 'বর্তমান অবস্থানকে Pickup করুন'),
-        ),
-        const SizedBox(height: 12),
-        const Text('যানবাহন নির্বাচন করুন', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 8),
-        ...[
-          ('bike', 'বাইক', Icons.two_wheeler_rounded, 'দ্রুত ও সাশ্রয়ী'),
-          ('cng', 'সিএনজি', Icons.electric_rickshaw_rounded, 'সাশ্রয়ী যাত্রা'),
-          ('car', 'কার', Icons.directions_car_filled_rounded, 'আরামদায়ক যাত্রা'),
-        ].map((option) {
-          final selected = vehicle == option.$1;
-          final fare = fareSettings[option.$1];
-          final fareLabel = fare is Map
-              ? 'সর্বনিম্ন ৳${(fare['minimum_fare'] as num?)?.toStringAsFixed(0) ?? '—'}'
-              : 'ভাড়া হিসাব হবে বুকিংয়ের সময়';
-          return Card(
-            margin: const EdgeInsets.only(bottom: 8),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: selected ? const Color(0xFFE53935) : const Color(0xFFE6E8EB), width: selected ? 1.8 : 1),
-            ),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: () => setState(() => vehicle = option.$1),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                child: Row(children: [
-                  Icon(option.$3, size: 38, color: selected ? const Color(0xFFE53935) : const Color(0xFF333B43)),
-                  const SizedBox(width: 14),
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(option.$2, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-                    Text(option.$4, style: const TextStyle(color: Color(0xFF687078), fontSize: 12)),
-                  ])),
-                  Text(fareLabel, style: const TextStyle(fontWeight: FontWeight.w800)),
-                  const SizedBox(width: 8),
-                  Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off, color: selected ? const Color(0xFFE53935) : Colors.grey),
-                ]),
-              ),
-            ),
-          );
-        }),
-        const ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(Icons.payments_outlined),
-          title: Text('পেমেন্ট: Cash Only'),
-          subtitle: Text('ভাড়া সার্ভারের হিসাব অনুযায়ী নিশ্চিত হবে।'),
-        ),
+        const Text('ম্যাপে ট্যাপ করে জায়গা নির্বাচন করুন। ঠিকানা স্বয়ংক্রিয়ভাবে খোঁজা হবে। সবুজ পিন = Pickup, লাল পিন = Destination, সবুজ গাড়ি/বাইক = আপনার Rider-এর বর্তমান অবস্থান।'),
         if (resolvingAddress) const Padding(padding: EdgeInsets.only(top: 6), child: LinearProgressIndicator()),
         if (loadingRoute) const Padding(padding: EdgeInsets.only(top: 6), child: LinearProgressIndicator()),
         if (routeKm != null && routeMinutes != null)

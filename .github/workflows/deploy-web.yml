@@ -58,6 +58,11 @@ jobs:
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
           mkdir -p build/web/admin
           cp -R build/admin/. build/web/admin/
+      - name: Publish Ride BD legal pages
+        run: |
+          mkdir -p build/web/legal
+          cp docs/privacy-policy.html build/web/legal/privacy.html
+          cp docs/terms-of-service.html build/web/legal/terms.html
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
