@@ -18,8 +18,8 @@ class _PathaoStyleCustomerHomeState extends State<PathaoStyleCustomerHome> {
   static const ink = Color(0xFF20252B);
   static const muted = Color(0xFF687078);
 
-  void book() => Navigator.of(context).push(MaterialPageRoute(builder: (_) =>
-    Scaffold(appBar: AppBar(title: const Text('রাইড বুক করুন')), body: const SafeArea(child: CustomerBookingPanel()))));
+  void book(String vehicleType) => Navigator.of(context).push(MaterialPageRoute(builder: (_) =>
+    Scaffold(appBar: AppBar(title: const Text('রাইড বুক করুন')), body: SafeArea(child: CustomerBookingPanel(initialVehicle: vehicleType)))));
   void account() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _CustomerAccountPage()));
 
   @override
@@ -86,12 +86,12 @@ class _PathaoStyleCustomerHomeState extends State<PathaoStyleCustomerHome> {
       const Text('আপনি কোথায় যাবেন?', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900, color: ink)),
       const SizedBox(height: 12),
       Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Expanded(child: _vehicle('বাইক', 'দ্রুত ও সাশ্রয়ী রাইড', Icons.two_wheeler_rounded, const Color(0xFFFFF0E9))),
+        Expanded(child: _vehicle('bike', 'বাইক', 'দ্রুত ও সাশ্রয়ী রাইড', Icons.two_wheeler_rounded, const Color(0xFFFFF0E9))),
         const SizedBox(width: 12),
-        Expanded(child: _vehicle('কার', 'আরামদায়ক যাত্রা', Icons.directions_car_filled_rounded, const Color(0xFFEAF2FF))),
+        Expanded(child: _vehicle('car', 'কার', 'আরামদায়ক যাত্রা', Icons.directions_car_filled_rounded, const Color(0xFFEAF2FF))),
       ]),
       const SizedBox(height: 12),
-      _vehicle('সিএনজি', 'সাশ্রয়ী ও নির্ভরযোগ্য যাত্রা', Icons.electric_rickshaw_rounded, const Color(0xFFEAF8EF), wide: true),
+      _vehicle('cng', 'সিএনজি', 'সাশ্রয়ী ও নির্ভরযোগ্য যাত্রা', Icons.electric_rickshaw_rounded, const Color(0xFFEAF8EF), wide: true),
       const SizedBox(height: 22),
       InkWell(
         onTap: () => setState(() => tab = 1),
@@ -134,8 +134,8 @@ class _PathaoStyleCustomerHomeState extends State<PathaoStyleCustomerHome> {
     ],
   );
 
-  Widget _vehicle(String title, String subtitle, IconData icon, Color tint, {bool wide = false}) => InkWell(
-    onTap: book,
+  Widget _vehicle(String vehicleType, String title, String subtitle, IconData icon, Color tint, {bool wide = false}) => InkWell(
+    onTap: () => book(vehicleType),
     borderRadius: BorderRadius.circular(20),
     child: Container(
       width: wide ? double.infinity : null,
