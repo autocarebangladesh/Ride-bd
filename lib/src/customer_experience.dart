@@ -137,8 +137,8 @@ class _ActivityPage extends StatelessWidget {
         ...rows.map((r) => Card(child: ListTile(
           leading: const CircleAvatar(child: Icon(Icons.directions_car)),
           title: Text((r['pickup_address'] ?? 'Pickup').toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text((r['destination_address'] ?? 'Destination').toString() + ' • ' + (r['status'] ?? '').toString()),
-          trailing: Text('৳' + (r['fare'] ?? r['estimated_fare'] ?? '—').toString()),
+          subtitle: Text((r['destination_address'] ?? 'Destination').toString() + ' • ' + (r['ride_status'] ?? '').toString()),
+          trailing: Text('৳' + (r['final_fare'] ?? r['estimated_fare'] ?? '—').toString()),
         ))),
       ]);
     },
