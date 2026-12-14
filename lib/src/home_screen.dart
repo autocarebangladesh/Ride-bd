@@ -575,6 +575,62 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
         : (place['display_name'] as String? ?? 'স্থান');
   }
 
+  Widget savedPlaceChips(bool isPickup) {
+    if (savedPlaces.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(isPickup ? 'সংরক্ষিত Pickup' : 'সংরক্ষিত গন্তব্য',
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+        const SizedBox(height: 5),
+        Wrap(spacing: 7, runSpacing: 6, children: savedPlaces.map((raw) {
+          final place = Map<String, dynamic>.from(raw as Map);
+          return ActionChip(
+            avatar: const Icon(Icons.bookmark_outline, size: 17),
+            label: Text((place['label'] ?? place['address'] ?? 'ঠিকানা').toString(),
+              overflow: TextOverflow.ellipsis),
+            onPressed: () => selectSavedPlace(place, isPickup),
+          );
+        }).toList()),
+      ]),
+    );
+  }
+
+  void selectSavedPlace(Map<String, dynamic> place, bool isPickup) {
+    final lat = double.tryParse(place['latitude']?.toString() ?? '');
+    final lng = double.tryParse(place['longitude']?.toString() ?? '');
+    if (lat == null || lng == null || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('সংরক্ষিত ঠিকানার লোকেশন সঠিক নয়।')),
+      );
+      return;
+    }
+    final point = LatLng(lat, lng);
+    final address = (place['address'] ?? place['label'] ?? 'সংরক্ষিত ঠিকানা').toString();
+    placeSearchTimer?.cancel();
+    setState(() {
+      if (isPickup) {
+        pickupPoint = point;
+        pickup.text = address;
+        pickupSuggestions = [];
+        selectingPickup = false;
+      } else {
+        destinationPoint = point;
+        destination.text = address;
+        destinationSuggestions = [];
+      }
+      activePlaceField = null;
+      routePoints = [];
+      routeKm = null;
+      routeMinutes = null;
+      result = '${isPickup ? 'Pickup' : 'Destination'} হিসেবে সংরক্ষিত ঠিকানা নির্বাচন করা হয়েছে।';
+    });
+    mapController.move(point, 15);
+    if (pickupPoint != null && destinationPoint != null) {
+      loadRoadRoute(pickupPoint!, destinationPoint!);
+    }
+  }
+
   Widget placeSuggestionList(bool isPickup) {
     final isActive = activePlaceField == (isPickup ? 'pickup' : 'destination');
     final items = isPickup ? pickupSuggestions : destinationSuggestions;
@@ -758,7 +814,92 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     }
   }
 
+  Future<bool> _confirmBooking() async {
+    final fare = estimatedFare;
+    final pickupLabel = pickup.text.trim().isEmpty
+        ? 'ম্যাপে নির্বাচিত Pickup'
+        : pickup.text.trim();
+    final destinationLabel = destination.text.trim().isEmpty
+        ? 'ম্যাপে নির্বাচিত Destination'
+        : destination.text.trim();
+    final vehicleLabel = switch (vehicle) {
+      'bike' => 'বাইক',
+      'car' => 'কার',
+      'cng' => 'সিএনজি',
+      _ => vehicle.toUpperCase(),
+    };
+
+    return await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('আপনার রাইড নিশ্চিত করুন'),
+            content: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('যানবাহন: $vehicleLabel',
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 12),
+                  const Text('Pickup',
+                      style: TextStyle(fontWeight: FontWeight.w700)),
+                  Text(pickupLabel),
+                  const SizedBox(height: 10),
+                  const Text('Destination',
+                      style: TextStyle(fontWeight: FontWeight.w700)),
+                  Text(destinationLabel),
+                  const SizedBox(height: 12),
+                  if (routeKm != null)
+                    Text('আনুমানিক দূরত্ব: ${routeKm!.toStringAsFixed(1)} কিমি'),
+                  if (routeMinutes != null)
+                    Text('আনুমানিক সময়: $routeMinutes মিনিট'),
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Theme.of(dialogContext).colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('পেমেন্ট: Cash Only',
+                            style: TextStyle(fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 4),
+                        Text(fare == null
+                            ? 'চূড়ান্ত ভাড়া সার্ভার থেকে নির্ধারিত হবে।'
+                            : 'আনুমানিক ভাড়া: ৳${fare.toStringAsFixed(0)}'),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'বুকিং নিশ্চিত করলে কাছের ড্রাইভারদের কাছে রাইডের অনুরোধ যাবে। সার্ভার-নির্ধারিত ভাড়া চূড়ান্ত হবে।',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('এখন নয়'),
+              ),
+              FilledButton.icon(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                icon: const Icon(Icons.check_circle_outline),
+                label: const Text('নিশ্চিত করে বুক করুন'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
   Future<void> book() async {
+    if (loading) return;
     if (appControl['maintenance_mode'] == true) {
       setState(() => result = appControl['maintenance_message']?.toString().trim().isNotEmpty == true
           ? appControl['maintenance_message'].toString()
@@ -782,6 +923,8 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
       setState(() => result = 'Pickup ও Destination আলাদা জায়গা হতে হবে।');
       return;
     }
+    final confirmed = await _confirmBooking();
+    if (!confirmed || !mounted) return;
     setState(() { loading = true; result = ''; });
     try {
       final booking = await RideApi.createRide(
@@ -823,6 +966,35 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
       if (mounted) setState(() => result = 'বুকিং হয়নি: $e');
     } finally {
       if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> callAssignedRider() async {
+    final phone = trackedRide?['rider_phone']?.toString().trim() ?? '';
+    if (phone.isEmpty) {
+      if (mounted) setState(() => result = 'ড্রাইভারের ফোন নম্বর এখনো পাওয়া যায়নি।');
+      return;
+    }
+    final uri = Uri(scheme: 'tel', path: phone);
+    try {
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (mounted && !opened) {
+        setState(() => result = 'ফোনের Dialer খোলা যায়নি।');
+      }
+    } catch (e) {
+      if (mounted) setState(() => result = 'কল শুরু করা যায়নি: $e');
+    }
+  }
+
+  String rideStatusLabel(dynamic value) {
+    switch (value?.toString()) {
+      case 'requested': return 'ড্রাইভার খোঁজা হচ্ছে';
+      case 'accepted': return 'ড্রাইভার বুকিং গ্রহণ করেছেন';
+      case 'driver_arriving': return 'ড্রাইভার আসছেন';
+      case 'in_progress': return 'যাত্রা চলছে';
+      case 'completed': return 'যাত্রা সম্পন্ন';
+      case 'cancelled': return 'বুকিং বাতিল';
+      default: return value?.toString() ?? 'অজানা';
     }
   }
 
@@ -1154,6 +1326,29 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
       setState(() => result = 'প্রথমে Ride ID দিন বা বুকিং করুন।');
       return;
     }
+    if (loading) return;
+    final confirmed = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('রাইড বাতিল করবেন?'),
+            content: const Text(
+              'রাইড বাতিল করলে ড্রাইভারের কাছে বাতিলের নোটিফিকেশন যাবে। আপনি কি নিশ্চিত?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('ফিরে যান'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('হ্যাঁ, বাতিল করুন'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+    if (!confirmed || !mounted) return;
     setState(() => loading = true);
     try {
       await RideApi.cancelRide(id);
@@ -1415,6 +1610,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
           ),
         ),
         if (searchingPlaces && activePlaceField == 'pickup') const LinearProgressIndicator(),
+        savedPlaceChips(true),
         placeSuggestionList(true),
         if (dataSaverMode && activePlaceField == 'pickup' && pickup.text.trim().length >= 2) TextButton.icon(onPressed: searchingPlaces ? null : () => searchPlaces(pickup.text.trim(), true), icon: const Icon(Icons.travel_explore), label: const Text('অনলাইনে আরও জায়গা খুঁজুন')),
         const SizedBox(height: 10),
@@ -1429,6 +1625,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
           ),
         ),
         if (searchingPlaces && activePlaceField == 'destination') const LinearProgressIndicator(),
+        savedPlaceChips(false),
         placeSuggestionList(false),
         if (dataSaverMode && activePlaceField == 'destination' && destination.text.trim().length >= 2) TextButton.icon(onPressed: searchingPlaces ? null : () => searchPlaces(destination.text.trim(), false), icon: const Icon(Icons.travel_explore), label: const Text('অনলাইনে আরও জায়গা খুঁজুন')),
         const SizedBox(height: 12),
@@ -1616,7 +1813,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
                   : Icons.two_wheeler,
               color: const Color(0xFF6D28D9),
             ),
-            title: Text('রাইডের অবস্থা: ${trackedRide!['status']}'),
+            title: Text('রাইডের অবস্থা: ${rideStatusLabel(trackedRide!['status'])}'),
             subtitle: Text(
               'ভাড়া: ৳${trackedRide!['estimated_fare'] ?? '—'}\\n'
               '${riderPoint == null ? 'Rider এখনো GPS পাঠাননি।' : 'Rider-এর অবস্থান ম্যাপে দেখানো হচ্ছে।'}',
@@ -1627,6 +1824,51 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
               icon: const Icon(Icons.refresh),
             ),
           )),
+        if (trackedRide != null &&
+            ['accepted', 'driver_arriving', 'in_progress'].contains(trackedRide!['status']))
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('আপনার ড্রাইভার', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      const CircleAvatar(child: Icon(Icons.person_outline)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              (trackedRide!['rider_name']?.toString().trim().isNotEmpty ?? false)
+                                  ? trackedRide!['rider_name'].toString()
+                                  : 'নির্ধারিত ড্রাইভার',
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            Text(
+                              (trackedRide!['rider_phone']?.toString().trim().isNotEmpty ?? false)
+                                  ? trackedRide!['rider_phone'].toString()
+                                  : 'ফোন নম্বর পাওয়া যায়নি',
+                              style: const TextStyle(color: Colors.black54),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (trackedRide!['rider_phone']?.toString().trim().isNotEmpty ?? false)
+                        FilledButton.tonalIcon(
+                          onPressed: callAssignedRider,
+                          icon: const Icon(Icons.call),
+                          label: const Text('কল'),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
         if (trackedRide != null && trackedRide!['status'] == 'requested')
           OutlinedButton.icon(
             onPressed: loading ? null : cancelCurrentRide,

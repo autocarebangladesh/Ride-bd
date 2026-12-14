@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'home_screen.dart';
+import 'customer_experience.dart';
 import 'firebase_push_service.dart';
 import 'ride_api.dart';
 
@@ -75,7 +76,7 @@ class _RoleAwareHomeScreenState extends State<RoleAwareHomeScreen> {
     final destinations = <NavigationDestination>[];
 
     if (rideBdAppRole != 'driver' && rideBdAppRole != 'admin') {
-      tabs.add(const CustomerBookingPanel());
+      tabs.add(const PathaoStyleCustomerHome());
       destinations.add(const NavigationDestination(
         icon: Icon(Icons.directions_car), label: 'সম্মানিত যাত্রী'));
     }
