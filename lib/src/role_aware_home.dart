@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'home_screen.dart';
 import 'firebase_push_service.dart';
 import 'ride_api.dart';
+import 'customer_navigation.dart';
 
 const rideBdAppRole = String.fromEnvironment('RIDE_BD_APP_ROLE', defaultValue: 'combined');
 
@@ -69,6 +70,10 @@ class _RoleAwareHomeScreenState extends State<RoleAwareHomeScreen> {
           ],
         )),
       );
+    }
+
+    if (rideBdAppRole == 'customer') {
+      return const CustomerExperienceShell();
     }
 
     final tabs = <Widget>[];
