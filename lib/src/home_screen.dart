@@ -1665,7 +1665,11 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
               mapController: mapController,
               options: MapOptions(
                 initialCenter: _dhaka,
-                initialZoom: 12,
+                // Start closer to neighbourhood level and allow detailed lane-level zoom.
+                // Actual lane coverage still depends on OpenStreetMap contributors' data.
+                initialZoom: 14,
+                minZoom: 5,
+                maxZoom: 19,
                 onTap: (tapPosition, point) => choosePoint(point),
               ),
               children: [
