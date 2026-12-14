@@ -5,7 +5,7 @@ class AdminApp extends StatelessWidget {
   const AdminApp({super.key,this.startupError});
   final Object? startupError;
   @override
-  Widget build(BuildContext context)=>MaterialApp(debugShowCheckedModeBanner:false,title:'Ride BD Admin',theme:RideBdCore.theme(accent:const Color(0xFF6B45C8)),home:startupError==null?const AdminHome():Scaffold(body:Center(child:Text('Configuration error: $startupError'))));
+  Widget build(BuildContext context)=>MaterialApp(debugShowCheckedModeBanner:false,title:'Ride BD Admin',theme:RideBdCore.theme(accent:const Color(0xFF6B45C8)),home:startupError==null?const RideBdAuthGate(requiredRole:'admin',child:AdminHome()):Scaffold(body:Center(child:Text('Configuration error: $startupError'))));
 }
 class AdminHome extends StatefulWidget { const AdminHome({super.key}); @override State<AdminHome> createState()=>_AdminHomeState(); }
 class _AdminHomeState extends State<AdminHome>{
