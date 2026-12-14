@@ -814,7 +814,92 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     }
   }
 
+  Future<bool> _confirmBooking(LatLng p, LatLng d) async {
+    final fare = estimatedFare;
+    final pickupLabel = pickup.text.trim().isEmpty
+        ? 'ম্যাপে নির্বাচিত Pickup'
+        : pickup.text.trim();
+    final destinationLabel = destination.text.trim().isEmpty
+        ? 'ম্যাপে নির্বাচিত Destination'
+        : destination.text.trim();
+    final vehicleLabel = switch (vehicle) {
+      'bike' => 'বাইক',
+      'car' => 'কার',
+      'cng' => 'সিএনজি',
+      _ => vehicle.toUpperCase(),
+    };
+
+    return await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('আপনার রাইড নিশ্চিত করুন'),
+            content: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('যানবাহন: $vehicleLabel',
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 12),
+                  const Text('Pickup',
+                      style: TextStyle(fontWeight: FontWeight.w700)),
+                  Text(pickupLabel),
+                  const SizedBox(height: 10),
+                  const Text('Destination',
+                      style: TextStyle(fontWeight: FontWeight.w700)),
+                  Text(destinationLabel),
+                  const SizedBox(height: 12),
+                  if (routeKm != null)
+                    Text('আনুমানিক দূরত্ব: ${routeKm!.toStringAsFixed(1)} কিমি'),
+                  if (routeMinutes != null)
+                    Text('আনুমানিক সময়: $routeMinutes মিনিট'),
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Theme.of(dialogContext).colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('পেমেন্ট: Cash Only',
+                            style: TextStyle(fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 4),
+                        Text(fare == null
+                            ? 'চূড়ান্ত ভাড়া সার্ভার থেকে নির্ধারিত হবে।'
+                            : 'আনুমানিক ভাড়া: ৳${fare.toStringAsFixed(0)}'),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'বুকিং নিশ্চিত করলে কাছের ড্রাইভারদের কাছে রাইডের অনুরোধ যাবে। সার্ভার-নির্ধারিত ভাড়া চূড়ান্ত হবে।',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('এখন নয়'),
+              ),
+              FilledButton.icon(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                icon: const Icon(Icons.check_circle_outline),
+                label: const Text('নিশ্চিত করে বুক করুন'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
   Future<void> book() async {
+    if (loading) return;
     if (appControl['maintenance_mode'] == true) {
       setState(() => result = appControl['maintenance_message']?.toString().trim().isNotEmpty == true
           ? appControl['maintenance_message'].toString()
@@ -838,6 +923,8 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
       setState(() => result = 'Pickup ও Destination আলাদা জায়গা হতে হবে।');
       return;
     }
+    final confirmed = await _confirmBooking(p, d);
+    if (!confirmed || !mounted) return;
     setState(() { loading = true; result = ''; });
     try {
       final booking = await RideApi.createRide(
