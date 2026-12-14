@@ -54,9 +54,6 @@ class RideBdMetric extends StatelessWidget {
   ])));
 }
 
-import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-
 class RideBdAuthGate extends StatelessWidget {
   const RideBdAuthGate({super.key, required this.requiredRole, required this.child});
   final String requiredRole;
