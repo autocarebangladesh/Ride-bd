@@ -1938,6 +1938,7 @@ class _RiderPanelState extends State<RiderPanel> {
   bool uploadingDocument = false;
   String? riderAvatarUrl;
   bool uploadingRiderAvatar = false;
+  Map<String, dynamic> riderAppControl = {};
   StreamSubscription<Position>? locationSubscription;
   Timer? rideRefreshTimer;
   Timer? gpsHeartbeatTimer;
@@ -1945,6 +1946,7 @@ class _RiderPanelState extends State<RiderPanel> {
   @override
   void initState() {
     super.initState();
+    loadRiderAppControl();
     loadMyVehicle();
     loadRiderAvatar();
     loadRiderHistory();
@@ -1967,6 +1969,19 @@ class _RiderPanelState extends State<RiderPanel> {
     commissionAmount.dispose();
     commissionReference.dispose();
     super.dispose();
+  }
+
+  Future<void> loadRiderAppControl() async {
+    try {
+      final row = await Supabase.instance.client.from('rbd_app_settings')
+          .select('setting_value').eq('setting_key', 'app_control').maybeSingle();
+      if (!mounted) return;
+      setState(() => riderAppControl = Map<String, dynamic>.from(
+        (row?['setting_value'] as Map?) ?? const {},
+      ));
+    } catch (_) {
+      // Keep the driver dashboard available if public app settings are unavailable.
+    }
   }
 
   Future<void> loadRiderAvatar() async {
@@ -2372,6 +2387,23 @@ class _RiderPanelState extends State<RiderPanel> {
 
   @override
   Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
+    if ((riderAppControl['banner_url']?.toString().trim().isNotEmpty ?? false))
+      ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Image.network(riderAppControl['banner_url'].toString(), height: 120,
+          width: double.infinity, fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+      ),
+    if ((riderAppControl['hotline']?.toString().trim().isNotEmpty ?? false))
+      Card(child: ListTile(
+        leading: const Icon(Icons.support_agent),
+        title: const Text('Ride BD Support'),
+        subtitle: Text(riderAppControl['hotline'].toString()),
+        trailing: IconButton(icon: const Icon(Icons.call), onPressed: () async {
+          final uri = Uri(scheme: 'tel', path: riderAppControl['hotline'].toString().trim());
+          if (await canLaunchUrl(uri)) await launchUrl(uri);
+        }),
+      )),
     Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -2386,7 +2418,14 @@ class _RiderPanelState extends State<RiderPanel> {
           SizedBox(height: 4),
           Text('আপনার আয়, আপনার যাত্রা', style: TextStyle(color: Colors.white70, fontSize: 12)),
         ])),
-        const Icon(Icons.two_wheeler_rounded, color: Colors.white, size: 48),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: (riderAppControl['logo_url']?.toString().trim().isNotEmpty ?? false)
+              ? Image.network(riderAppControl['logo_url'].toString(), width: 58, height: 58,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Icon(Icons.two_wheeler_rounded, color: Colors.white, size: 48))
+              : const Icon(Icons.two_wheeler_rounded, color: Colors.white, size: 48),
+        ),
       ]),
     ),
     const RideBdDriverRewardsCard(),
