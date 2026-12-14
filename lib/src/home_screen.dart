@@ -2749,6 +2749,15 @@ class _RideBdAdminControlCenterState extends State<RideBdAdminControlCenter> {
       setState(() => status = 'Matching Radius ১ থেকে ১০০ কিমির মধ্যে দিন।');
       return;
     }
+    bool validImageUrl(String value) {
+      if (value.trim().isEmpty) return true;
+      final uri = Uri.tryParse(value.trim());
+      return uri != null && (uri.scheme == 'https' || uri.scheme == 'http') && uri.host.isNotEmpty;
+    }
+    if (!validImageUrl(logoUrl.text) || !validImageUrl(bannerUrl.text)) {
+      setState(() => status = 'Logo ও Banner-এর জন্য সঠিক http/https URL দিন।');
+      return;
+    }
     setState(() { loading = true; status = ''; });
     try {
       final value = <String, dynamic>{
@@ -2805,7 +2814,13 @@ class _RideBdAdminControlCenterState extends State<RideBdAdminControlCenter> {
           const Divider(height: 24),
           _field(hotline, 'Customer Support Hotline', keyboard: TextInputType.phone),
           _field(logoUrl, 'Logo Image URL'),
+          if (logoUrl.text.trim().startsWith('http'))
+            Align(alignment: Alignment.centerLeft, child: Image.network(logoUrl.text.trim(), width: 76, height: 76, fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => const Text('Logo preview লোড হয়নি।'))),
           _field(bannerUrl, 'Home Banner Image URL'),
+          if (bannerUrl.text.trim().startsWith('http'))
+            Image.network(bannerUrl.text.trim(), height: 110, width: double.infinity, fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const Text('Banner preview লোড হয়নি।')),
           _field(noticeTitle, 'Notice Title'),
           _field(noticeMessage, 'Notice Message', maxLines: 3),
           SwitchListTile(
@@ -2850,7 +2865,7 @@ class _RideBdAdminControlCenterState extends State<RideBdAdminControlCenter> {
             padding: const EdgeInsets.only(top: 8), child: Text(status),
           ),
           const SizedBox(height: 4),
-          const Text('ভাড়া, কমিশন, Promo ও Notification-এর আলাদা নিয়ন্ত্রণ নিচে আছে। Logo/Banner URL ও Matching Radius সংরক্ষিত হয়; সেগুলোর পূর্ণ প্রয়োগের জন্য অতিরিক্ত অ্যাপ/ride-matching সংযোগ প্রয়োজন।',
+          const Text('Logo, Banner ও Support Hotline Customer ও Driver App-এ দেখানো হয়। Matching Radius Backend-এর Driver Matching-এ ব্যবহৃত হয়। ভাড়া, কমিশন, Promo ও Notification-এর আলাদা নিয়ন্ত্রণ নিচে আছে।',
             style: TextStyle(fontSize: 11, color: Colors.black54)),
         ],
       ),
