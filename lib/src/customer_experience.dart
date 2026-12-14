@@ -164,8 +164,34 @@ class _InboxPage extends StatelessWidget {
   );
 }
 
-class _CustomerAccountPage extends StatelessWidget {
+class _CustomerAccountPage extends StatefulWidget {
   const _CustomerAccountPage();
+  @override
+  State<_CustomerAccountPage> createState() => _CustomerAccountPageState();
+}
+
+class _CustomerAccountPageState extends State<_CustomerAccountPage> {
+  Future<void> _editName() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    final controller = TextEditingController(text: (user?.userMetadata?['full_name'] ?? user?.userMetadata?['name'] ?? '').toString());
+    final name = await showDialog<String>(context: context, builder: (context) => AlertDialog(
+      title: const Text('নাম পরিবর্তন করুন'),
+      content: TextField(controller: controller, autofocus: true, maxLength: 80, decoration: const InputDecoration(labelText: 'আপনার নাম')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('বাতিল')),
+        FilledButton(onPressed: () => Navigator.pop(context, controller.text.trim()), child: const Text('সংরক্ষণ')),
+      ],
+    ));
+    controller.dispose();
+    if (name == null || name.trim().isEmpty || user == null) return;
+    try {
+      await Supabase.instance.client.auth.updateUser(UserAttributes(data: {'full_name': name.trim()}));
+      if (mounted) { setState(() {}); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('নাম আপডেট হয়েছে'))); }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('নাম আপডেট হয়নি: $e')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = Supabase.instance.client.auth.currentUser;
@@ -182,8 +208,8 @@ class _CustomerAccountPage extends StatelessWidget {
           ])),
         ])),
       const SizedBox(height: 18),
-      _AccountItem(icon: Icons.person_outline, title: 'প্রোফাইল ও অ্যাকাউন্ট'),
-      _AccountItem(icon: Icons.bookmark_outline, title: 'সেভ করা ঠিকানা'),
+      _AccountItem(icon: Icons.person_outline, title: 'প্রোফাইলের নাম পরিবর্তন', onTap: _editName),
+      _AccountItem(icon: Icons.bookmark_outline, title: 'সেভ করা ঠিকানা', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const _SavedPlacesPage()))),
       _AccountItem(icon: Icons.language, title: 'ভাষা'),
       _AccountItem(icon: Icons.shield_outlined, title: 'নিরাপত্তা ও অনুমতি'),
       _AccountItem(icon: Icons.support_agent, title: 'সাহায্য ও সাপোর্ট'),
@@ -193,11 +219,83 @@ class _CustomerAccountPage extends StatelessWidget {
   }
 }
 
-class _AccountItem extends StatelessWidget {
-  const _AccountItem({required this.icon, required this.title});
-  final IconData icon; final String title;
+class _SavedPlacesPage extends StatefulWidget {
+  const _SavedPlacesPage();
   @override
-  Widget build(BuildContext context) => ListTile(leading: Icon(icon, color: const Color(0xFF66717B)), title: Text(title), trailing: const Icon(Icons.chevron_right));
+  State<_SavedPlacesPage> createState() => _SavedPlacesPageState();
+}
+
+class _SavedPlacesPageState extends State<_SavedPlacesPage> {
+  late Future<List<dynamic>> places = RideApi.mySavedPlaces();
+  final label = TextEditingController();
+  final address = TextEditingController();
+  final lat = TextEditingController();
+  final lng = TextEditingController();
+  bool saving = false;
+
+  Future<void> addPlace() async {
+    final latitude = double.tryParse(lat.text.trim());
+    final longitude = double.tryParse(lng.text.trim());
+    if (label.text.trim().isEmpty || address.text.trim().isEmpty ||
+        latitude == null || longitude == null ||
+        latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('নাম, ঠিকানা এবং সঠিক Latitude/Longitude দিন')));
+      return;
+    }
+    setState(() => saving = true);
+    try {
+      await RideApi.savePlace(label: label.text, address: address.text, latitude: latitude, longitude: longitude);
+      label.clear(); address.clear(); lat.clear(); lng.clear();
+      setState(() => places = RideApi.mySavedPlaces());
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ঠিকানা সংরক্ষণ হয়েছে')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('ঠিকানা সংরক্ষণ হয়নি: $e')));
+    } finally { if (mounted) setState(() => saving = false); }
+  }
+
+  @override
+  void dispose() { label.dispose(); address.dispose(); lat.dispose(); lng.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('সেভ করা ঠিকানা')),
+    body: ListView(padding: const EdgeInsets.all(16), children: [
+      const Text('নতুন ঠিকানা যোগ করুন', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+      TextField(controller: label, decoration: const InputDecoration(labelText: 'ঠিকানার নাম (বাসা/অফিস)')),
+      TextField(controller: address, decoration: const InputDecoration(labelText: 'সম্পূর্ণ ঠিকানা')),
+      Row(children: [
+        Expanded(child: TextField(controller: lat, keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true), decoration: const InputDecoration(labelText: 'Latitude'))),
+        const SizedBox(width: 12),
+        Expanded(child: TextField(controller: lng, keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true), decoration: const InputDecoration(labelText: 'Longitude'))),
+      ]),
+      const SizedBox(height: 12),
+      FilledButton.icon(onPressed: saving ? null : addPlace, icon: const Icon(Icons.bookmark_add_outlined), label: Text(saving ? 'সংরক্ষণ হচ্ছে…' : 'ঠিকানা সংরক্ষণ করুন')),
+      const Divider(height: 32),
+      const Text('আপনার সংরক্ষিত ঠিকানা', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+      FutureBuilder<List<dynamic>>(future: places, builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
+        if (snapshot.hasError) return const Text('ঠিকানা লোড করা যায়নি।');
+        final rows = snapshot.data ?? [];
+        if (rows.isEmpty) return const Padding(padding: EdgeInsets.all(16), child: Text('এখনো কোনো ঠিকানা সংরক্ষণ করা হয়নি।'));
+        return Column(children: rows.map((row) => Card(child: ListTile(
+          leading: const Icon(Icons.place_outlined),
+          title: Text((row['label'] ?? 'ঠিকানা').toString()),
+          subtitle: Text((row['address'] ?? '').toString()),
+          trailing: IconButton(icon: const Icon(Icons.delete_outline), onPressed: () async {
+            try { await RideApi.deleteSavedPlace(row['id'].toString()); setState(() => places = RideApi.mySavedPlaces()); }
+            catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('মুছতে সমস্যা হয়েছে: $e'))); }
+          }),
+        ))).toList());
+      }),
+    ]),
+  );
+}
+
+class _AccountItem extends StatelessWidget {
+  const _AccountItem({required this.icon, required this.title, this.onTap});
+  final IconData icon; final String title; final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) => ListTile(leading: Icon(icon, color: const Color(0xFF66717B)), title: Text(title), trailing: const Icon(Icons.chevron_right), onTap: onTap);
 }
 
 class _InfoPage extends StatelessWidget {
