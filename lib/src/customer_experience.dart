@@ -18,8 +18,8 @@ class _PathaoStyleCustomerHomeState extends State<PathaoStyleCustomerHome> {
   static const ink = Color(0xFF20252B);
   static const muted = Color(0xFF687078);
 
-  void book() => Navigator.of(context).push(MaterialPageRoute(builder: (_) =>
-    Scaffold(appBar: AppBar(title: const Text('রাইড বুক করুন')), body: const SafeArea(child: CustomerBookingPanel()))));
+  void book(String vehicleType) => Navigator.of(context).push(MaterialPageRoute(builder: (_) =>
+    Scaffold(appBar: AppBar(title: const Text('রাইড বুক করুন')), body: SafeArea(child: CustomerBookingPanel(initialVehicle: vehicleType)))));
   void account() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _CustomerAccountPage()));
 
   @override
@@ -53,67 +53,139 @@ class _PathaoStyleCustomerHomeState extends State<PathaoStyleCustomerHome> {
     );
   }
 
-  Widget _home() => ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 24), children: [
-    InkWell(onTap: book, borderRadius: BorderRadius.circular(22), child: Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF4B168C), Color(0xFF742DB4)]), borderRadius: BorderRadius.circular(22)),
-      child: const Row(children: [
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Ride BD-তে স্বাগতম!', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
-          SizedBox(height: 6), Text('নিরাপদ, দ্রুত ও সাশ্রয়ী রাইড বুক করুন', style: TextStyle(color: Colors.white70)),
-          SizedBox(height: 14), Text('এখনই রাইড বুক করুন  ›', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
-        ])),
-        Icon(Icons.location_on_rounded, size: 64, color: Colors.white),
+  Widget _home() => ListView(
+    padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+    children: [
+      // Cash-only equivalent of the payment banner in the supplied reference.
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 17),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF1556B8), Color(0xFF2476E8)],
+            begin: Alignment.topLeft, end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(19),
+          boxShadow: const [BoxShadow(color: Color(0x22245FC4), blurRadius: 13, offset: Offset(0, 5))],
+        ),
+        child: Row(children: [
+          Container(
+            width: 48, height: 48,
+            decoration: BoxDecoration(color: Colors.white.withValues(alpha: .16), borderRadius: BorderRadius.circular(15)),
+            child: const Icon(Icons.payments_rounded, color: Colors.white, size: 29),
+          ),
+          const SizedBox(width: 13),
+          const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Ride BD Cash', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
+            SizedBox(height: 4),
+            Text('নিরাপদে যাত্রা করুন, ভাড়া পরিশোধ করুন সরাসরি ড্রাইভারকে', style: TextStyle(color: Colors.white, fontSize: 12, height: 1.35)),
+          ])),
+          const Icon(Icons.verified_user_outlined, color: Colors.white, size: 27),
+        ]),
+      ),
+      const SizedBox(height: 20),
+      const Text('আপনি কোথায় যাবেন?', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900, color: ink)),
+      const SizedBox(height: 12),
+      Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(child: _vehicle('bike', 'বাইক', 'দ্রুত ও সাশ্রয়ী রাইড', Icons.two_wheeler_rounded, const Color(0xFFFFF0E9))),
+        const SizedBox(width: 12),
+        Expanded(child: _vehicle('car', 'কার', 'আরামদায়ক যাত্রা', Icons.directions_car_filled_rounded, const Color(0xFFEAF2FF))),
       ]),
-    )),
-    const SizedBox(height: 22),
-    const Text('আপনি কোথায় যাবেন?', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: ink)),
-    const SizedBox(height: 12),
-    Row(children: [
-      Expanded(child: _vehicle('বাইক', 'দ্রুত ও সাশ্রয়ী রাইড', Icons.two_wheeler, const Color(0xFFFFF0E9))),
-      const SizedBox(width: 12),
-      Expanded(child: _vehicle('কার', 'আরামদায়ক যাত্রা', Icons.directions_car_filled, const Color(0xFFEAF2FF))),
-    ]),
-    const SizedBox(height: 12),
-    _vehicle('সিএনজি', 'পরিবার ও দৈনন্দিন যাত্রার জন্য', Icons.electric_rickshaw, const Color(0xFFEAF8EF), wide: true),
-    const SizedBox(height: 22),
-    Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: const Color(0xFFFFE8E6), borderRadius: BorderRadius.circular(22)),
-      child: const Row(children: [
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Ride BD অফার', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: ink)),
-          SizedBox(height: 6), Text('আপনার যাত্রায় বিশেষ সুবিধা ও অফার দেখুন', style: TextStyle(color: muted)),
-        ])),
-        Icon(Icons.card_giftcard_rounded, size: 54, color: red),
-      ])),
-    const SizedBox(height: 18),
-    const Text('দ্রুত অ্যাকশন', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: ink)),
-    const SizedBox(height: 10),
-    Row(children: [
-      Expanded(child: _quick(Icons.history, 'রাইড হিস্ট্রি', () => setState(() => tab = 2))),
-      Expanded(child: _quick(Icons.support_agent, 'সাহায্য', account)),
-      Expanded(child: _quick(Icons.inbox_outlined, 'ইনবক্স', () => setState(() => tab = 3))),
-    ]),
-  ]);
+      const SizedBox(height: 12),
+      _vehicle('cng', 'সিএনজি', 'সাশ্রয়ী ও নির্ভরযোগ্য যাত্রা', Icons.electric_rickshaw_rounded, const Color(0xFFEAF8EF), wide: true),
+      const SizedBox(height: 22),
+      InkWell(
+        onTap: () => setState(() => tab = 1),
+        borderRadius: BorderRadius.circular(22),
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [Color(0xFFFFF0ED), Color(0xFFFFE1DC)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Row(children: [
+            const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('আপনার জন্য ওয়েলকাম অফার!', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: ink)),
+              SizedBox(height: 7),
+              Text('Ride BD-এর নতুন অফার ও বিশেষ সুবিধা দেখুন', style: TextStyle(color: muted, height: 1.4)),
+              SizedBox(height: 13),
+              Text('অফারগুলো দেখুন  ›', style: TextStyle(color: red, fontWeight: FontWeight.w900)),
+            ])),
+            const SizedBox(width: 10),
+            Container(
+              width: 82, height: 82,
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: .7), borderRadius: BorderRadius.circular(22)),
+              child: const Icon(Icons.card_giftcard_rounded, color: red, size: 52),
+            ),
+          ]),
+        ),
+      ),
+      const SizedBox(height: 22),
+      Row(children: const [
+        Expanded(child: Divider(color: Color(0xFFD9DDE2))),
+        Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: Text('কুইক অ্যাকশন', style: TextStyle(color: muted, fontWeight: FontWeight.w700))),
+        Expanded(child: Divider(color: Color(0xFFD9DDE2))),
+      ]),
+      const SizedBox(height: 14),
+      Row(children: [
+        Expanded(child: _quick(Icons.history_rounded, 'রাইড হিস্ট্রি', () => setState(() => tab = 2))),
+        Expanded(child: _quick(Icons.support_agent_rounded, 'সাহায্য', account)),
+        Expanded(child: _quick(Icons.mail_outline_rounded, 'ইনবক্স', () => setState(() => tab = 3))),
+      ]),
+    ],
+  );
 
-  Widget _vehicle(String title, String subtitle, IconData icon, Color tint, {bool wide = false}) => InkWell(
-    onTap: book, borderRadius: BorderRadius.circular(20),
-    child: Container(width: wide ? double.infinity : null, padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFECEFF2)), boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 10, offset: Offset(0, 4))]),
-      child: Row(children: [
-        Container(width: 58, height: 58, decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(17)), child: Icon(icon, size: 34, color: ink)),
-        const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: ink)),
-          const SizedBox(height: 4), Text(subtitle, style: const TextStyle(fontSize: 12, color: muted)),
-        ])),
-        const Icon(Icons.chevron_right_rounded, color: red, size: 28),
-      ]),
+  Widget _vehicle(String vehicleType, String title, String subtitle, IconData icon, Color tint, {bool wide = false}) => InkWell(
+    onTap: () => book(vehicleType),
+    borderRadius: BorderRadius.circular(20),
+    child: Container(
+      width: wide ? double.infinity : null,
+      constraints: BoxConstraints(minHeight: wide ? 112 : 188),
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFECEFF2)),
+        boxShadow: const [BoxShadow(color: Color(0x10000000), blurRadius: 11, offset: Offset(0, 4))],
+      ),
+      child: wide
+        ? Row(children: [
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+              Text(title, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: ink)),
+              const SizedBox(height: 5),
+              Text(subtitle, style: const TextStyle(fontSize: 12, color: muted)),
+              const SizedBox(height: 10),
+              const Text('RIDE NOW  ›', style: TextStyle(color: red, fontWeight: FontWeight.w900, fontSize: 11)),
+            ])),
+            Container(width: 82, height: 76, decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(18)), child: Icon(icon, size: 48, color: ink)),
+          ])
+        : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: ink)),
+            const SizedBox(height: 5),
+            Text(subtitle, maxLines: 2, style: const TextStyle(fontSize: 12, color: muted)),
+            const Spacer(),
+            Align(alignment: Alignment.bottomRight, child: Container(
+              width: 94, height: 88,
+              decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(19)),
+              child: Icon(icon, size: 61, color: ink),
+            )),
+            const SizedBox(height: 8),
+            Row(children: const [
+              Icon(Icons.local_offer_rounded, color: Color(0xFF3D9858), size: 16),
+              SizedBox(width: 5),
+              Text('RIDE BD', style: TextStyle(color: Color(0xFF3D9858), fontSize: 11, fontWeight: FontWeight.w900)),
+            ]),
+          ]),
     ),
   );
 
-  Widget _quick(IconData icon, String label, VoidCallback action) => InkWell(onTap: action, child: Column(children: [
-    CircleAvatar(radius: 25, backgroundColor: const Color(0xFFFFEFEE), child: Icon(icon, color: red)),
-    const SizedBox(height: 7), Text(label, style: const TextStyle(fontSize: 12, color: ink, fontWeight: FontWeight.w700)),
-  ]));
+  Widget _quick(IconData icon, String label, VoidCallback action) => InkWell(
+    onTap: action,
+    child: Column(children: [
+      CircleAvatar(radius: 25, backgroundColor: const Color(0xFFFFEFEE), child: Icon(icon, color: red)),
+      const SizedBox(height: 7),
+      Text(label, style: const TextStyle(fontSize: 12, color: ink, fontWeight: FontWeight.w700)),
+    ]),
+  );
 }
 
 class _OffersPage extends StatelessWidget {
