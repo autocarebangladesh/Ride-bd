@@ -10,6 +10,7 @@ on:
       - feature/ridebd-admin-control-center
       - feature/ridebd-pathao-style-customer-ui
       - feature/ridebd-customer-driver-details
+      - feature/ridebd-pathao-reference-accurate-ui
       - fix/ridebd-matching-radius-security
   pull_request:
     branches:
