@@ -36,6 +36,7 @@ jobs:
           supabase/functions/send-push/index.ts
           supabase/functions/notify-ride-event/index.ts
           supabase/functions/notify-chat-message/index.ts
+          supabase/functions/create-ride/index.ts
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
