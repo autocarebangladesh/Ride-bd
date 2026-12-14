@@ -575,6 +575,62 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
         : (place['display_name'] as String? ?? 'স্থান');
   }
 
+  Widget savedPlaceChips(bool isPickup) {
+    if (savedPlaces.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(isPickup ? 'সংরক্ষিত Pickup' : 'সংরক্ষিত গন্তব্য',
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+        const SizedBox(height: 5),
+        Wrap(spacing: 7, runSpacing: 6, children: savedPlaces.map((raw) {
+          final place = Map<String, dynamic>.from(raw as Map);
+          return ActionChip(
+            avatar: const Icon(Icons.bookmark_outline, size: 17),
+            label: Text((place['label'] ?? place['address'] ?? 'ঠিকানা').toString(),
+              overflow: TextOverflow.ellipsis),
+            onPressed: () => selectSavedPlace(place, isPickup),
+          );
+        }).toList()),
+      ]),
+    );
+  }
+
+  void selectSavedPlace(Map<String, dynamic> place, bool isPickup) {
+    final lat = double.tryParse(place['latitude']?.toString() ?? '');
+    final lng = double.tryParse(place['longitude']?.toString() ?? '');
+    if (lat == null || lng == null || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('সংরক্ষিত ঠিকানার লোকেশন সঠিক নয়।')),
+      );
+      return;
+    }
+    final point = LatLng(lat, lng);
+    final address = (place['address'] ?? place['label'] ?? 'সংরক্ষিত ঠিকানা').toString();
+    placeSearchTimer?.cancel();
+    setState(() {
+      if (isPickup) {
+        pickupPoint = point;
+        pickup.text = address;
+        pickupSuggestions = [];
+        selectingPickup = false;
+      } else {
+        destinationPoint = point;
+        destination.text = address;
+        destinationSuggestions = [];
+      }
+      activePlaceField = null;
+      routePoints = [];
+      routeKm = null;
+      routeMinutes = null;
+      result = '${isPickup ? 'Pickup' : 'Destination'} হিসেবে সংরক্ষিত ঠিকানা নির্বাচন করা হয়েছে।';
+    });
+    mapController.move(point, 15);
+    if (pickupPoint != null && destinationPoint != null) {
+      loadRoadRoute(pickupPoint!, destinationPoint!);
+    }
+  }
+
   Widget placeSuggestionList(bool isPickup) {
     final isActive = activePlaceField == (isPickup ? 'pickup' : 'destination');
     final items = isPickup ? pickupSuggestions : destinationSuggestions;
@@ -1415,6 +1471,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
           ),
         ),
         if (searchingPlaces && activePlaceField == 'pickup') const LinearProgressIndicator(),
+        savedPlaceChips(true),
         placeSuggestionList(true),
         if (dataSaverMode && activePlaceField == 'pickup' && pickup.text.trim().length >= 2) TextButton.icon(onPressed: searchingPlaces ? null : () => searchPlaces(pickup.text.trim(), true), icon: const Icon(Icons.travel_explore), label: const Text('অনলাইনে আরও জায়গা খুঁজুন')),
         const SizedBox(height: 10),
@@ -1429,6 +1486,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
           ),
         ),
         if (searchingPlaces && activePlaceField == 'destination') const LinearProgressIndicator(),
+        savedPlaceChips(false),
         placeSuggestionList(false),
         if (dataSaverMode && activePlaceField == 'destination' && destination.text.trim().length >= 2) TextButton.icon(onPressed: searchingPlaces ? null : () => searchPlaces(destination.text.trim(), false), icon: const Icon(Icons.travel_explore), label: const Text('অনলাইনে আরও জায়গা খুঁজুন')),
         const SizedBox(height: 12),
