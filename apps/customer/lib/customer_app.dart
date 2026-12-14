@@ -11,7 +11,7 @@ class CustomerApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false, title: 'Ride BD – সম্মানিত যাত্রী',
     theme: RideBdCore.theme(),
-    home: startupError != null ? _StartupError(error: startupError!) : const CustomerHome(),
+    home: startupError != null ? _StartupError(error: startupError!) : const RideBdAuthGate(requiredRole: 'customer', child: CustomerHome()),
   );
 }
 
