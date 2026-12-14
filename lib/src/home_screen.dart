@@ -814,7 +814,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
     }
   }
 
-  Future<bool> _confirmBooking(LatLng p, LatLng d) async {
+  Future<bool> _confirmBooking() async {
     final fare = estimatedFare;
     final pickupLabel = pickup.text.trim().isEmpty
         ? 'ম্যাপে নির্বাচিত Pickup'
@@ -923,7 +923,7 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
       setState(() => result = 'Pickup ও Destination আলাদা জায়গা হতে হবে।');
       return;
     }
-    final confirmed = await _confirmBooking(p, d);
+    final confirmed = await _confirmBooking();
     if (!confirmed || !mounted) return;
     setState(() { loading = true; result = ''; });
     try {
@@ -1297,6 +1297,29 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
       setState(() => result = 'প্রথমে Ride ID দিন বা বুকিং করুন।');
       return;
     }
+    if (loading) return;
+    final confirmed = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('রাইড বাতিল করবেন?'),
+            content: const Text(
+              'রাইড বাতিল করলে ড্রাইভারের কাছে বাতিলের নোটিফিকেশন যাবে। আপনি কি নিশ্চিত?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('ফিরে যান'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('হ্যাঁ, বাতিল করুন'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+    if (!confirmed || !mounted) return;
     setState(() => loading = true);
     try {
       await RideApi.cancelRide(id);
