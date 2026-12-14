@@ -1,0 +1,13 @@
+name: ridebd_core
+description: Shared foundation for Ride BD apps.
+publish_to: none
+version: 2.0.0
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+dependencies:
+  flutter:
+    sdk: flutter
+  supabase_flutter: 2.8.0
+  flutter_map: 7.0.2
+  latlong2: 0.9.1
+  geolocator: 13.0.2

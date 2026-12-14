@@ -1,0 +1,30 @@
+name: Ride BD V2 CI
+on:
+  push:
+    branches: [rewrite/ridebd-v2-from-scratch]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: ride-bd-v2-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.29.3'
+          channel: stable
+      - name: Analyze and test all three apps
+        run: |
+          set -e
+          for app in packages/ridebd_core apps/customer apps/driver apps/admin; do
+            echo "== $app =="
+            cd "$GITHUB_WORKSPACE/$app"
+            flutter pub get
+            flutter analyze
+            flutter test
+          done

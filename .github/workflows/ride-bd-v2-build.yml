@@ -1,0 +1,48 @@
+name: Ride BD V2 Android and Admin Web
+on:
+  workflow_dispatch:
+  push:
+    branches: [rewrite/ridebd-v2-from-scratch]
+concurrency:
+  group: ride-bd-v2-build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.29.3'
+          channel: stable
+          cache: true
+      - name: Build customer and driver APKs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          set -e
+          for app in customer driver; do
+            cd "$GITHUB_WORKSPACE/apps/$app"
+            flutter create --platforms=android .
+            flutter pub get
+            flutter build apk --release --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+            mkdir -p "$GITHUB_WORKSPACE/dist"
+            cp build/app/outputs/flutter-apk/app-release.apk "$GITHUB_WORKSPACE/dist/ride-bd-$app.apk"
+          done
+      - name: Build Admin web dashboard
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          cd "$GITHUB_WORKSPACE/apps/admin"
+          flutter create --platforms=web .
+          flutter pub get
+          flutter build web --release --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+          cp -R build/web "$GITHUB_WORKSPACE/dist/ride-bd-admin-web"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ride-bd-v2-builds
+          path: dist/
+          if-no-files-found: error
