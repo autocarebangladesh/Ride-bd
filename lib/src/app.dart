@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'role_aware_home.dart';
 
 const rideBdAppRole = String.fromEnvironment('RIDE_BD_APP_ROLE', defaultValue: 'customer');
@@ -327,6 +328,32 @@ class _LoginScreenState extends State<_LoginScreen> {
       TextButton(
         onPressed: loading ? null : () => setState(() { signup = !signup; message = ''; success = false; verificationPending = false; }),
         child: Text(signup ? 'আগে অ্যাকাউন্ট আছে? লগইন করুন' : 'নতুন অ্যাকাউন্ট তৈরি করুন'),
+      ),
+      const SizedBox(height: 4),
+      Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 14,
+        runSpacing: 4,
+        children: [
+          TextButton(
+            onPressed: () async {
+              await launchUrl(
+                Uri.parse('https://autocarebangladesh.github.io/Ride-bd/legal/privacy.html'),
+                mode: LaunchMode.externalApplication,
+              );
+            },
+            child: const Text('গোপনীয়তা নীতি'),
+          ),
+          TextButton(
+            onPressed: () async {
+              await launchUrl(
+                Uri.parse('https://autocarebangladesh.github.io/Ride-bd/legal/terms.html'),
+                mode: LaunchMode.externalApplication,
+              );
+            },
+            child: const Text('ব্যবহারের শর্ত'),
+          ),
+        ],
       ),
       if (message.isNotEmpty) ...[
         const SizedBox(height: 8),
