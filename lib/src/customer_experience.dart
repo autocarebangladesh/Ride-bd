@@ -17,7 +17,7 @@ class _PathaoStyleCustomerHomeState extends State<PathaoStyleCustomerHome> {
   static const muted = Color(0xFF687078);
 
   void book() => Navigator.of(context).push(MaterialPageRoute(builder: (_) =>
-    const Scaffold(appBar: AppBar(title: Text('রাইড বুক করুন')), body: SafeArea(child: CustomerBookingPanel()))));
+    Scaffold(appBar: AppBar(title: const Text('রাইড বুক করুন')), body: const SafeArea(child: CustomerBookingPanel()))));
   void account() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _CustomerAccountPage()));
 
   @override
