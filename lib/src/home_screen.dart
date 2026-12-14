@@ -463,14 +463,6 @@ class _CustomerBookingPanelState extends State<CustomerBookingPanel> {
   }
 
   @override
-  void initState() {
-    super.initState();
-    vehicle = ['bike', 'car', 'cng'].contains(widget.initialVehicle)
-        ? widget.initialVehicle
-        : 'bike';
-  }
-
-  @override
   void dispose() {
     pickup.dispose();
     destination.dispose();
