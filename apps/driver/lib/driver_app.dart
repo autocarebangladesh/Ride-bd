@@ -18,6 +18,7 @@ class _DriverHomeState extends State<DriverHome> {
   bool online = false, loading = false;
   String status = 'অফলাইনে আছেন';
   List<Map<String,dynamic>> rides = [];
+  String? activeRideId;
   Timer? _gpsTimer;
   Timer? _rideRefreshTimer;
   bool _locationUpdating = false;
@@ -87,7 +88,7 @@ class _DriverHomeState extends State<DriverHome> {
   Future<void> accept(String id) async {
     try {
       await RideBdCore.db.rpc('rbd_accept_ride', params: {'p_ride_id': id});
-      setState(() => status = 'রাইড গ্রহণ করা হয়েছে');
+      setState(() { activeRideId = id; status = 'রাইড গ্রহণ করা হয়েছে'; });
       await loadRides();
     } catch (e) { setState(() => status = 'রাইড গ্রহণ হয়নি: $e'); }
   }
@@ -108,6 +109,16 @@ class _DriverHomeState extends State<DriverHome> {
         const SizedBox(height:8), Text(status,style:const TextStyle(color:Colors.white)),
         SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Online / Offline',style:TextStyle(color:Colors.white)),value:online,onChanged:loading?null:toggleOnline,activeColor:Colors.white),
       ])),
+      if (activeRideId != null) ...[
+        OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => RideBdChatScreen(rideId: activeRideId!),
+          )),
+          icon: const Icon(Icons.chat_bubble_outline),
+          label: const Text('যাত্রীর সঙ্গে চ্যাট'),
+        ),
+        const SizedBox(height: 12),
+      ],
       const SizedBox(height:16),
       Row(children:[const Expanded(child:Text('নতুন রাইড',style:TextStyle(fontSize:19,fontWeight:FontWeight.w800))), IconButton(onPressed:loadRides,icon:const Icon(Icons.refresh))]),
       if (rides.isEmpty) const Card(child:Padding(padding:EdgeInsets.all(22),child:Text('এখন কোনো নতুন রাইড নেই। Online থাকলে নতুন রিকোয়েস্ট দেখুন।'))),
