@@ -89,6 +89,11 @@ class _DriverHomeState extends State<DriverHome> {
   Future<void> accept(String id) async {
     try {
       await RideBdCore.db.rpc('rbd_accept_ride', params: {'p_ride_id': id});
+      try {
+        await RideBdCore.db.functions.invoke('notify-ride-event', body: {
+          'ride_id': id, 'event': 'accepted',
+        });
+      } catch (_) {}
       setState(() { activeRideId = id; activeRideStatus = 'accepted'; status = 'রাইড গ্রহণ করা হয়েছে'; });
       await loadRides();
     } catch (e) { setState(() => status = 'রাইড গ্রহণ হয়নি: $e'); }
@@ -108,6 +113,11 @@ class _DriverHomeState extends State<DriverHome> {
         'p_ride_id': id,
         'p_new_status': next,
       });
+      try {
+        await RideBdCore.db.functions.invoke('notify-ride-event', body: {
+          'ride_id': id, 'event': next,
+        });
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
         activeRideStatus = next;
