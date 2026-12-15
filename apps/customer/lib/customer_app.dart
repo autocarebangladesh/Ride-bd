@@ -141,6 +141,16 @@ class _CustomerHomeState extends State<CustomerHome> {
           MarkerLayer(markers: [
             if (from != null) Marker(point: from!, width: 34, height: 34, child: const Icon(Icons.trip_origin, color: Colors.green, size: 30)),
             if (to != null) Marker(point: to!, width: 34, height: 34, child: const Icon(Icons.location_on, color: Colors.red, size: 34)),
+            if (rideInfo?['rider_lat'] is num && rideInfo?['rider_lng'] is num)
+              Marker(
+                point: LatLng(
+                  (rideInfo!['rider_lat'] as num).toDouble(),
+                  (rideInfo!['rider_lng'] as num).toDouble(),
+                ),
+                width: 42,
+                height: 42,
+                child: const Icon(Icons.two_wheeler, color: Color(0xFF1769D2), size: 34),
+              ),
           ]),
         ],
       ))),
