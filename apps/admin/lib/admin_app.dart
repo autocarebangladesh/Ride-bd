@@ -25,7 +25,7 @@ class _AdminHomeState extends State<AdminHome>{
       final customers=await db.from('rbd_profiles').select('id').eq('role','customer');
       final value=Map<String,dynamic>.from((control?['setting_value'] as Map?)??{});
       final commissionValue=Map<String,dynamic>.from((fee?['setting_value'] as Map?)??{});
-      setState(()=>{maintenance=value['maintenance_mode']==true,commission=(commissionValue['value'] as num?)?.toDouble()??10,counts={'rides':rides.length,'drivers':drivers.length,'customers':customers.length}});
+      setState(() { maintenance=value['maintenance_mode']==true; commission=(commissionValue['value'] as num?)?.toDouble()??10; counts={'rides':rides.length,'drivers':drivers.length,'customers':customers.length}; });
     }catch(e){setState(()=>notice='ডেটা লোড হয়নি: $e');}
     finally{if(mounted)setState(()=>loading=false);}
   }
