@@ -29,11 +29,12 @@ class _DriverHomeState extends State<DriverHome> {
         if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) throw Exception('GPS permission প্রয়োজন');
         p = await Geolocator.getCurrentPosition();
       }
-      await RideBdCore.db.from('rbd_rider_status').upsert({
-        'rider_user_id': user.id, 'is_online': value,
-        'current_lat': p?.latitude, 'current_lng': p?.longitude,
-        'last_seen': DateTime.now().toUtc().toIso8601String(),
-      });
+      if (value) {
+        await RideBdCore.db.rpc('rbd_update_rider_location', params: {
+          'p_lat': p!.latitude, 'p_lng': p.longitude,
+        });
+      }
+      await RideBdCore.db.rpc('rbd_set_rider_online', params: {'p_online': value});
       setState(() { online = value; status = value ? 'আপনি এখন রাইড নিতে প্রস্তুত' : 'অফলাইনে আছেন'; });
       await loadRides();
     } catch (e) { setState(() => status = e.toString()); }
@@ -41,13 +42,14 @@ class _DriverHomeState extends State<DriverHome> {
   }
   Future<void> loadRides() async {
     try {
-      final rows = await RideBdCore.db.from('rbd_rides').select('id,vehicle_type,pickup_address,destination_address,estimated_fare,status,created_at').eq('status','requested').order('created_at', ascending: false).limit(30);
+      final rows = await RideBdCore.db.rpc('rbd_rider_available_rides');
       if (mounted) setState(() => rides = List<Map<String,dynamic>>.from(rows));
     } catch (_) {}
   }
   Future<void> accept(String id) async {
     try {
-      await RideBdCore.db.from('rbd_rides').update({'rider_user_id': RideBdCore.db.auth.currentUser!.id, 'status':'accepted'}).eq('id',id).eq('status','requested');
+      await RideBdCore.db.rpc('rbd_accept_ride', params: {'p_ride_id': id});
+      setState(() => status = 'রাইড গ্রহণ করা হয়েছে');
       await loadRides();
     } catch (e) { setState(() => status = 'রাইড গ্রহণ হয়নি: $e'); }
   }
@@ -68,7 +70,7 @@ class _DriverHomeState extends State<DriverHome> {
       ...rides.map((r)=>Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text('${r['vehicle_type']} • ৳${r['estimated_fare']??'—'}',style:const TextStyle(fontWeight:FontWeight.w800)),
         const SizedBox(height:8),Text('Pickup: ${r['pickup_address']}'),Text('Destination: ${r['destination_address']}'),
-        const SizedBox(height:10),FilledButton(onPressed:online?()=>accept(r['id'].toString()):null,child:const Text('রাইড গ্রহণ করুন')),
+        const SizedBox(height:10),FilledButton(onPressed:online?()=>accept(r['ride_id'].toString()):null,child:const Text('রাইড গ্রহণ করুন')),
       ])))),
     ])),
   );
