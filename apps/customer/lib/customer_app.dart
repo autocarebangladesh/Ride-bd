@@ -33,6 +33,7 @@ class _CustomerHomeState extends State<CustomerHome> {
   LatLng? from, to;
   String vehicle = 'bike';
   bool busy = false;
+  String? activeRideId;
   String message = 'ম্যাপে ট্যাপ করে Pickup ও Destination নির্বাচন করুন';
   static const dhaka = LatLng(23.7806, 90.4070);
 
@@ -61,7 +62,10 @@ class _CustomerHomeState extends State<CustomerHome> {
       });
       final data = Map<String, dynamic>.from(result.data as Map);
       if (result.status < 200 || result.status >= 300 || data['error'] != null) throw Exception(data['error'] ?? 'Booking failed');
-      setState(() => message = 'রাইড রিকোয়েস্ট পাঠানো হয়েছে • ৳${data['estimated_fare']}');
+      setState(() {
+        activeRideId = data['ride_id']?.toString();
+        message = 'রাইড রিকোয়েস্ট পাঠানো হয়েছে • ৳${data['estimated_fare']}';
+      });
     } catch (e) { setState(() => message = 'বুকিং হয়নি: $e'); }
     finally { if (mounted) setState(() => busy = false); }
   }
@@ -108,6 +112,16 @@ class _CustomerHomeState extends State<CustomerHome> {
       const SizedBox(height: 12),
       const ListTile(leading: Icon(Icons.payments_outlined), title: Text('Payment'), subtitle: Text('Cash only')),
       FilledButton(onPressed: busy ? null : requestRide, child: Text(busy ? 'অপেক্ষা করুন...' : 'রাইড বুক করুন')),
+      if (activeRideId != null) ...[
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => RideBdChatScreen(rideId: activeRideId!),
+          )),
+          icon: const Icon(Icons.chat_bubble_outline),
+          label: const Text('ড্রাইভারের সঙ্গে চ্যাট'),
+        ),
+      ],
       const SizedBox(height: 8), Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF555B70))),
     ]),
   );
