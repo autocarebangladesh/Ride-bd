@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class RideBdCore {
@@ -120,4 +122,232 @@ class _RideBdLoginState extends State<_RideBdLogin> {
     const SizedBox(height: 14), FilledButton(onPressed: busy ? null : submit, child: Text(busy ? 'অপেক্ষা করুন...' : register ? 'অ্যাকাউন্ট তৈরি করুন' : 'লগইন')),
     if (widget.requiredRole == 'customer') TextButton(onPressed: busy ? null : () => setState(() { register = !register; error = ''; }), child: Text(register ? 'আগে থেকেই অ্যাকাউন্ট আছে? লগইন' : 'নতুন যাত্রী? অ্যাকাউন্ট তৈরি করুন')),
   ])))))));
+}
+
+
+/// Ride-scoped two-way text and photo chat. Database RLS re-checks
+/// participant identity and active ride status for every read/write.
+class RideBdChatScreen extends StatefulWidget {
+  const RideBdChatScreen({super.key, required this.rideId});
+  final String rideId;
+
+  @override
+  State<RideBdChatScreen> createState() => _RideBdChatScreenState();
+}
+
+class _RideBdChatScreenState extends State<RideBdChatScreen> {
+  final _text = TextEditingController();
+  final _picker = ImagePicker();
+  bool _checking = true;
+  bool _allowed = false;
+  bool _sending = false;
+  String _notice = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _checkAccess();
+  }
+
+  Future<void> _checkAccess() async {
+    try {
+      final allowed = await RideBdCore.db.rpc(
+        'rbd_is_active_ride_chat_participant',
+        params: {'p_ride_id': widget.rideId},
+      );
+      if (mounted) setState(() { _allowed = allowed == true; _checking = false; });
+    } catch (e) {
+      if (mounted) setState(() { _notice = 'চ্যাট যাচাই করা যায়নি: $e'; _checking = false; });
+    }
+  }
+
+  Future<void> _notify(String messageId) async {
+    try {
+      await RideBdCore.db.functions.invoke('notify-chat-message', body: {
+        'ride_id': widget.rideId,
+        'message_id': messageId,
+      });
+    } catch (_) {
+      if (mounted) setState(() => _notice = 'মেসেজ পাঠানো হয়েছে; নোটিফিকেশন পাঠানো যায়নি।');
+    }
+  }
+
+  Future<void> _sendText() async {
+    final value = _text.text.trim();
+    if (value.isEmpty || value.length > 2000 || _sending || !_allowed) return;
+    setState(() { _sending = true; _notice = ''; });
+    try {
+      final user = RideBdCore.db.auth.currentUser;
+      if (user == null) throw StateError('লগইন সেশন পাওয়া যায়নি');
+      final row = await RideBdCore.db.from('rbd_ride_messages').insert({
+        'ride_id': widget.rideId,
+        'sender_user_id': user.id,
+        'message_text': value,
+      }).select('id').single();
+      _text.clear();
+      await _notify(row['id'].toString());
+    } catch (e) {
+      if (mounted) setState(() => _notice = 'মেসেজ পাঠানো যায়নি: $e');
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _sendPhoto() async {
+    if (_sending || !_allowed) return;
+    try {
+      final picked = await _picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 82,
+        maxWidth: 1600,
+      );
+      if (picked == null) return;
+      final ext = picked.name.toLowerCase().split('.').last;
+      final mime = switch (ext) {
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        _ => 'image/jpeg',
+      };
+      final user = RideBdCore.db.auth.currentUser;
+      if (user == null) throw StateError('লগইন সেশন পাওয়া যায়নি');
+      setState(() { _sending = true; _notice = ''; });
+      final path = '${widget.rideId}/${user.id}/${DateTime.now().microsecondsSinceEpoch}.${mime == 'image/png' ? 'png' : mime == 'image/webp' ? 'webp' : 'jpg'}';
+      await RideBdCore.db.storage.from('rbd-ride-chat').uploadBinary(
+        path,
+        await picked.readAsBytes(),
+        fileOptions: FileOptions(contentType: mime, upsert: false),
+      );
+      try {
+        final row = await RideBdCore.db.from('rbd_ride_messages').insert({
+          'ride_id': widget.rideId,
+          'sender_user_id': user.id,
+          'attachment_path': path,
+        }).select('id').single();
+        await _notify(row['id'].toString());
+      } catch (_) {
+        await RideBdCore.db.storage.from('rbd-ride-chat').remove([path]);
+        rethrow;
+      }
+    } catch (e) {
+      if (mounted) setState(() => _notice = 'ছবি পাঠানো যায়নি: $e');
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<String> _photoUrl(String path) =>
+      RideBdCore.db.storage.from('rbd-ride-chat').createSignedUrl(path, 300);
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final userId = RideBdCore.db.auth.currentUser?.id;
+    return Scaffold(
+      appBar: AppBar(title: const Text('রাইড চ্যাট')),
+      body: _checking
+          ? const Center(child: CircularProgressIndicator())
+          : !_allowed
+              ? Center(child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(_notice.isEmpty
+                      ? 'ড্রাইভার রাইড গ্রহণ করলে এবং রাইড চালু থাকলে চ্যাট ব্যবহার করা যাবে।'
+                      : _notice, textAlign: TextAlign.center),
+                ))
+              : Column(children: [
+                  Expanded(
+                    child: StreamBuilder<List<Map<String, dynamic>>>(
+                      stream: RideBdCore.db.from('rbd_ride_messages')
+                          .stream(primaryKey: ['id'])
+                          .eq('ride_id', widget.rideId)
+                          .order('created_at'),
+                      builder: (context, snapshot) {
+                        if (snapshot.hasError) {
+                          return const Center(child: Text('চ্যাট লোড করা যায়নি।'));
+                        }
+                        if (!snapshot.hasData) {
+                          return const Center(child: CircularProgressIndicator());
+                        }
+                        final rows = snapshot.data!;
+                        if (rows.isEmpty) {
+                          return const Center(child: Text('এই রাইডে এখনো কোনো মেসেজ নেই।'));
+                        }
+                        return ListView.builder(
+                          padding: const EdgeInsets.all(12),
+                          itemCount: rows.length,
+                          itemBuilder: (context, index) {
+                            final row = rows[index];
+                            final mine = row['sender_user_id'] == userId;
+                            final path = row['attachment_path'] as String?;
+                            return Align(
+                              alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                              child: Container(
+                                constraints: const BoxConstraints(maxWidth: 300),
+                                margin: const EdgeInsets.symmetric(vertical: 5),
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: mine ? const Color(0xFFE8E1FF) : Colors.white,
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                child: path != null
+                                    ? FutureBuilder<String>(
+                                        future: _photoUrl(path),
+                                        builder: (context, photo) => photo.hasData
+                                            ? ClipRRect(
+                                                borderRadius: BorderRadius.circular(10),
+                                                child: Image.network(photo.data!, width: 240, fit: BoxFit.cover),
+                                              )
+                                            : const SizedBox(width: 220, height: 130,
+                                                child: Center(child: CircularProgressIndicator())),
+                                      )
+                                    : Text(row['message_text']?.toString() ?? ''),
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                  if (_notice.isNotEmpty)
+                    Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(_notice, style: const TextStyle(color: Colors.red))),
+                  SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                      child: Row(children: [
+                        IconButton(
+                          onPressed: _sending ? null : _sendPhoto,
+                          icon: const Icon(Icons.photo_library_outlined),
+                          tooltip: 'ছবি পাঠান',
+                        ),
+                        Expanded(
+                          child: TextField(
+                            controller: _text,
+                            minLines: 1,
+                            maxLines: 4,
+                            maxLength: 2000,
+                            decoration: const InputDecoration(
+                              hintText: 'মেসেজ লিখুন',
+                              counterText: '',
+                              contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            ),
+                            onSubmitted: (_) => _sendText(),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        IconButton(
+                          onPressed: _sending ? null : _sendText,
+                          icon: _sending
+                              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                              : const Icon(Icons.send_rounded),
+                        ),
+                      ]),
+                    ),
+                  ),
+                ]),
+    );
+  }
 }
