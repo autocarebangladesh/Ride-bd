@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -34,6 +35,46 @@ class _CustomerHomeState extends State<CustomerHome> {
   String vehicle = 'bike';
   bool busy = false;
   String? activeRideId;
+  Map<String, dynamic>? rideInfo;
+  Timer? _rideStatusTimer;
+
+  String _rideStatusLabel(String? value) => switch (value) {
+    'requested' => 'ড্রাইভার খোঁজা হচ্ছে',
+    'accepted' => 'ড্রাইভার রাইড গ্রহণ করেছেন',
+    'driver_arriving' => 'ড্রাইভার আপনার কাছে আসছেন',
+    'in_progress' => 'আপনার যাত্রা চলছে',
+    'completed' => 'যাত্রা সম্পন্ন',
+    'cancelled' => 'রাইড বাতিল',
+    _ => 'রাইডের অবস্থা যাচাই হচ্ছে',
+  };
+
+  Future<void> _refreshRideStatus() async {
+    final id = activeRideId;
+    if (id == null) return;
+    try {
+      final result = await RideBdCore.db.rpc(
+        'rbd_customer_track_ride_v2',
+        params: {'p_ride_id': id},
+      );
+      final rows = result is List ? result : [result];
+      if (rows.isNotEmpty && mounted) {
+        setState(() => rideInfo = Map<String, dynamic>.from(rows.first as Map));
+      }
+    } catch (e) {
+      if (mounted) setState(() => message = 'রাইডের অবস্থা পাওয়া যায়নি: $e');
+    }
+  }
+
+  Future<void> _cancelRide() async {
+    final id = activeRideId;
+    if (id == null || rideInfo?['status'] != 'requested') return;
+    try {
+      await RideBdCore.db.rpc('rbd_cancel_ride', params: {'p_ride_id': id});
+      await _refreshRideStatus();
+    } catch (e) {
+      if (mounted) setState(() => message = 'রাইড বাতিল হয়নি: $e');
+    }
+  }
   String message = 'ম্যাপে ট্যাপ করে Pickup ও Destination নির্বাচন করুন';
   static const dhaka = LatLng(23.7806, 90.4070);
 
@@ -66,12 +107,20 @@ class _CustomerHomeState extends State<CustomerHome> {
         activeRideId = data['ride_id']?.toString();
         message = 'রাইড রিকোয়েস্ট পাঠানো হয়েছে • ৳${data['estimated_fare']}';
       });
+      if (activeRideId != null) {
+        _rideStatusTimer?.cancel();
+        await _refreshRideStatus();
+        _rideStatusTimer = Timer.periodic(const Duration(seconds: 8), (_) => _refreshRideStatus());
+      }
+      setState(() {
+        message = 'রাইড রিকোয়েস্ট পাঠানো হয়েছে • ৳${data['estimated_fare']}';
+      });
     } catch (e) { setState(() => message = 'বুকিং হয়নি: $e'); }
     finally { if (mounted) setState(() => busy = false); }
   }
 
   @override
-  void dispose() { pickup.dispose(); destination.dispose(); super.dispose(); }
+  void dispose() { _rideStatusTimer?.cancel(); pickup.dispose(); destination.dispose(); super.dispose(); }
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const RideBdHeader(title: 'Ride BD', subtitle: 'সম্মানিত যাত্রী')),
@@ -113,14 +162,29 @@ class _CustomerHomeState extends State<CustomerHome> {
       const ListTile(leading: Icon(Icons.payments_outlined), title: Text('Payment'), subtitle: Text('Cash only')),
       FilledButton(onPressed: busy ? null : requestRide, child: Text(busy ? 'অপেক্ষা করুন...' : 'রাইড বুক করুন')),
       if (activeRideId != null) ...[
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => RideBdChatScreen(rideId: activeRideId!),
-          )),
-          icon: const Icon(Icons.chat_bubble_outline),
-          label: const Text('ড্রাইভারের সঙ্গে চ্যাট'),
-        ),
+        const SizedBox(height: 10),
+        Card(child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('আপনার বর্তমান রাইড', style: TextStyle(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            Text(_rideStatusLabel(rideInfo?['status']?.toString()),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            if (rideInfo?['rider_name'] != null) Text('ড্রাইভার: ${rideInfo!['rider_name']}'),
+            if (rideInfo?['estimated_fare'] != null) Text('ভাড়া: ৳${rideInfo!['estimated_fare']}'),
+            if (rideInfo?['rider_last_seen'] != null) Text('GPS আপডেট: ${rideInfo!['rider_last_seen']}'),
+            if (['accepted', 'driver_arriving', 'in_progress'].contains(rideInfo?['status']))
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => RideBdChatScreen(rideId: activeRideId!),
+                )),
+                icon: const Icon(Icons.chat_bubble_outline),
+                label: const Text('ড্রাইভারের সঙ্গে চ্যাট / কল'),
+              ),
+            if (rideInfo?['status'] == 'requested')
+              TextButton.icon(onPressed: _cancelRide, icon: const Icon(Icons.cancel_outlined), label: const Text('রাইড বাতিল করুন')),
+          ]),
+        )),
       ],
       const SizedBox(height: 8), Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF555B70))),
     ]),
