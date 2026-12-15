@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class RideBdCore {
@@ -235,6 +236,24 @@ class _RideBdChatScreenState extends State<RideBdChatScreen> {
     }
   }
 
+  Future<void> _callCounterparty() async {
+    try {
+      final phone = await RideBdCore.db.rpc(
+        'rbd_ride_chat_counterparty_phone',
+        params: {'p_ride_id': widget.rideId},
+      );
+      if (phone == null || phone.toString().trim().isEmpty) {
+        throw StateError('এই রাইডের জন্য ফোন নম্বর পাওয়া যায়নি');
+      }
+      final uri = Uri(scheme: 'tel', path: phone.toString());
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        throw StateError('ফোন অ্যাপ খোলা যায়নি');
+      }
+    } catch (e) {
+      if (mounted) setState(() => _notice = 'কল করা যায়নি: $e');
+    }
+  }
+
   Future<String> _photoUrl(String path) =>
       RideBdCore.db.storage.from('rbd-ride-chat').createSignedUrl(path, 300);
 
@@ -248,7 +267,7 @@ class _RideBdChatScreenState extends State<RideBdChatScreen> {
   Widget build(BuildContext context) {
     final userId = RideBdCore.db.auth.currentUser?.id;
     return Scaffold(
-      appBar: AppBar(title: const Text('রাইড চ্যাট')),
+      appBar: AppBar(title: const Text('রাইড চ্যাট'), actions: [if (_allowed) IconButton(onPressed: _callCounterparty, icon: const Icon(Icons.call), tooltip: 'কল করুন')]),
       body: _checking
           ? const Center(child: CircularProgressIndicator())
           : !_allowed
