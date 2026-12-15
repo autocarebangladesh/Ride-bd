@@ -70,6 +70,11 @@ class _CustomerHomeState extends State<CustomerHome> {
     if (id == null || rideInfo?['status'] != 'requested') return;
     try {
       await RideBdCore.db.rpc('rbd_cancel_ride', params: {'p_ride_id': id});
+      try {
+        await RideBdCore.db.functions.invoke('notify-ride-event', body: {
+          'ride_id': id, 'event': 'cancelled',
+        });
+      } catch (_) {}
       await _refreshRideStatus();
     } catch (e) {
       if (mounted) setState(() => message = 'রাইড বাতিল হয়নি: $e');
