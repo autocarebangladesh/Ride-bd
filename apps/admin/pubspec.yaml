@@ -1,0 +1,17 @@
+name: ride_bd_admin
+description: Ride BD Admin Dashboard
+publish_to: none
+version: 2.0.0+1
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+dependencies:
+  flutter:
+    sdk: flutter
+  ridebd_core:
+    path: ../../packages/ridebd_core
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: 4.0.0
+flutter:
+  uses-material-design: true
