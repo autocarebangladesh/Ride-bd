@@ -19,6 +19,7 @@ class _DriverHomeState extends State<DriverHome> {
   String status = 'অফলাইনে আছেন';
   List<Map<String,dynamic>> rides = [];
   String? activeRideId;
+  String activeRideStatus = 'accepted';
   Timer? _gpsTimer;
   Timer? _rideRefreshTimer;
   bool _locationUpdating = false;
@@ -88,10 +89,45 @@ class _DriverHomeState extends State<DriverHome> {
   Future<void> accept(String id) async {
     try {
       await RideBdCore.db.rpc('rbd_accept_ride', params: {'p_ride_id': id});
-      setState(() { activeRideId = id; status = 'রাইড গ্রহণ করা হয়েছে'; });
+      setState(() { activeRideId = id; activeRideStatus = 'accepted'; status = 'রাইড গ্রহণ করা হয়েছে'; });
       await loadRides();
     } catch (e) { setState(() => status = 'রাইড গ্রহণ হয়নি: $e'); }
   }
+  Future<void> advanceRide() async {
+    final id = activeRideId;
+    if (id == null) return;
+    final next = switch (activeRideStatus) {
+      'accepted' => 'driver_arriving',
+      'driver_arriving' => 'in_progress',
+      'in_progress' => 'completed',
+      _ => null,
+    };
+    if (next == null) return;
+    try {
+      await RideBdCore.db.rpc('rbd_update_ride_status', params: {
+        'p_ride_id': id,
+        'p_new_status': next,
+      });
+      if (!mounted) return;
+      setState(() {
+        activeRideStatus = next;
+        status = switch (next) {
+          'driver_arriving' => 'যাত্রীর কাছে যাচ্ছেন',
+          'in_progress' => 'যাত্রা চলছে',
+          'completed' => 'যাত্রা সম্পন্ন হয়েছে',
+          _ => status,
+        };
+      });
+      if (next == 'completed') {
+        _stopForegroundTracking();
+        await RideBdCore.db.rpc('rbd_set_rider_online', params: {'p_online': false});
+        if (mounted) setState(() => online = false);
+      }
+    } catch (e) {
+      if (mounted) setState(() => status = 'অবস্থা পরিবর্তন হয়নি: $e');
+    }
+  }
+
   @override
   void initState() { super.initState(); loadRides(); }
 
@@ -110,13 +146,40 @@ class _DriverHomeState extends State<DriverHome> {
         SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Online / Offline',style:TextStyle(color:Colors.white)),value:online,onChanged:loading?null:toggleOnline,activeColor:Colors.white),
       ])),
       if (activeRideId != null) ...[
-        OutlinedButton.icon(
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => RideBdChatScreen(rideId: activeRideId!),
-          )),
-          icon: const Icon(Icons.chat_bubble_outline),
-          label: const Text('যাত্রীর সঙ্গে চ্যাট'),
-        ),
+        Card(child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('চলমান রাইড', style: TextStyle(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            Text('অবস্থা: ${switch (activeRideStatus) {
+              'accepted' => 'রাইড গ্রহণ করা হয়েছে',
+              'driver_arriving' => 'যাত্রীর কাছে যাচ্ছেন',
+              'in_progress' => 'যাত্রা চলছে',
+              'completed' => 'যাত্রা সম্পন্ন',
+              _ => activeRideStatus,
+            }}'),
+            if (activeRideStatus != 'completed') ...[
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => RideBdChatScreen(rideId: activeRideId!),
+                )),
+                icon: const Icon(Icons.chat_bubble_outline),
+                label: const Text('যাত্রীর সঙ্গে চ্যাট / কল'),
+              ),
+              const SizedBox(height: 6),
+              FilledButton.icon(
+                onPressed: advanceRide,
+                icon: Icon(activeRideStatus == 'in_progress' ? Icons.flag : Icons.arrow_forward),
+                label: Text(switch (activeRideStatus) {
+                  'accepted' => 'যাত্রীর উদ্দেশ্যে রওনা দিন',
+                  'driver_arriving' => 'যাত্রা শুরু করুন',
+                  'in_progress' => 'যাত্রা শেষ করুন',
+                  _ => 'সম্পন্ন',
+                }),
+              ),
+            ],
+          ]),
+        )),
         const SizedBox(height: 12),
       ],
       const SizedBox(height:16),
