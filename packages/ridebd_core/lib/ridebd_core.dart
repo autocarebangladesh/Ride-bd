@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -12,7 +15,51 @@ class RideBdCore {
       throw StateError('SUPABASE_URL and SUPABASE_ANON_KEY must be supplied with --dart-define.');
     }
     await Supabase.initialize(url: url, anonKey: key);
+    // Push is optional at startup: missing Firebase configuration must never
+    // prevent sign-in, booking, chat, or other core app functions.
+    try {
+      await Firebase.initializeApp();
+      FirebaseMessaging.onBackgroundMessage(rideBdFirebaseBackgroundHandler);
+      FirebaseMessaging.instance.onTokenRefresh.listen((token) {
+        _saveDeviceToken(token);
+      });
+      db.auth.onAuthStateChange.listen((event) {
+        if (event.session != null) _registerPushToken();
+      });
+      if (db.auth.currentSession != null) _registerPushToken();
+    } catch (_) {}
   }
+
+  static Future<void> _registerPushToken() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      final user = db.auth.currentUser;
+      if (user == null) return;
+      final permission = await FirebaseMessaging.instance.requestPermission(
+        alert: true, badge: true, sound: true,
+      );
+      if (permission.authorizationStatus == AuthorizationStatus.denied) return;
+      final token = await FirebaseMessaging.instance.getToken();
+      if (token != null && token.isNotEmpty) await _saveDeviceToken(token);
+    } catch (_) {}
+  }
+
+  static Future<void> _saveDeviceToken(String token) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    final user = db.auth.currentUser;
+    if (user == null) return;
+    try {
+      await db.from('rbd_device_tokens').upsert({
+        'user_id': user.id,
+        'device_token': token,
+        'platform': 'android',
+        'is_active': true,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+        'last_seen_at': DateTime.now().toUtc().toIso8601String(),
+      }, onConflict: 'user_id,device_token');
+    } catch (_) {}
+  }
+
   static SupabaseClient get db => Supabase.instance.client;
   static ThemeData theme({Color accent = const Color(0xFF6D4AFF)}) => ThemeData(
     useMaterial3: true,
@@ -369,4 +416,10 @@ class _RideBdChatScreenState extends State<RideBdChatScreen> {
                 ]),
     );
   }
+}
+
+
+@pragma('vm:entry-point')
+Future<void> rideBdFirebaseBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp();
 }
