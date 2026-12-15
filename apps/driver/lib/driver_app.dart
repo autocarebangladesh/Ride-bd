@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:ridebd_core/ridebd_core.dart';
@@ -17,6 +18,37 @@ class _DriverHomeState extends State<DriverHome> {
   bool online = false, loading = false;
   String status = 'অফলাইনে আছেন';
   List<Map<String,dynamic>> rides = [];
+  Timer? _gpsTimer;
+  Timer? _rideRefreshTimer;
+  bool _locationUpdating = false;
+
+  void _startForegroundTracking() {
+    _stopForegroundTracking();
+    _gpsTimer = Timer.periodic(const Duration(seconds: 30), (_) => _updateLocation());
+    _rideRefreshTimer = Timer.periodic(const Duration(seconds: 15), (_) => loadRides());
+  }
+
+  void _stopForegroundTracking() {
+    _gpsTimer?.cancel();
+    _gpsTimer = null;
+    _rideRefreshTimer?.cancel();
+    _rideRefreshTimer = null;
+  }
+
+  Future<void> _updateLocation() async {
+    if (!online || _locationUpdating) return;
+    _locationUpdating = true;
+    try {
+      final p = await Geolocator.getCurrentPosition();
+      await RideBdCore.db.rpc('rbd_update_rider_location', params: {
+        'p_lat': p.latitude, 'p_lng': p.longitude,
+      });
+    } catch (e) {
+      if (mounted) setState(() => status = 'GPS আপডেট হয়নি: $e');
+    } finally {
+      _locationUpdating = false;
+    }
+  }
   Future<void> toggleOnline(bool value) async {
     setState(() => loading = true);
     try {
@@ -36,6 +68,12 @@ class _DriverHomeState extends State<DriverHome> {
       }
       await RideBdCore.db.rpc('rbd_set_rider_online', params: {'p_online': value});
       setState(() { online = value; status = value ? 'আপনি এখন রাইড নিতে প্রস্তুত' : 'অফলাইনে আছেন'; });
+      if (value) {
+        _startForegroundTracking();
+      } else {
+        _stopForegroundTracking();
+        if (mounted) setState(() => rides = []);
+      }
       await loadRides();
     } catch (e) { setState(() => status = e.toString()); }
     finally { if (mounted) setState(() => loading = false); }
@@ -55,6 +93,12 @@ class _DriverHomeState extends State<DriverHome> {
   }
   @override
   void initState() { super.initState(); loadRides(); }
+
+  @override
+  void dispose() {
+    _stopForegroundTracking();
+    super.dispose();
+  }
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const RideBdHeader(title:'Ride BD', subtitle:'সম্মানিত ড্রাইভার', icon: Icons.directions_car)),
